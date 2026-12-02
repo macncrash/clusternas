@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   Bell,
   Bot,
+  Contrast,
   HardDrive,
   KeyRound,
   Lock,
@@ -33,6 +34,8 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
   { id: "system", label: "System & Backups", icon: Settings },
 ];
 
+type ThemeMode = "titanium" | "charcoal";
+
 export function Layout({
   activeTab,
   onSelectTab,
@@ -56,24 +59,34 @@ export function Layout({
   onRefresh: () => void;
   children: React.ReactNode;
 }) {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = window.localStorage.getItem("clusternas-theme");
+    return saved === "charcoal" ? "charcoal" : "titanium";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    window.localStorage.setItem("clusternas-theme", theme);
+  }, [theme]);
+
   const unackAlerts = alerts.filter((a) => !a.acknowledged);
   const critCount = unackAlerts.filter((a) => a.severity === "critical").length;
 
   return (
-    <div className="min-h-screen flex bg-[#080b10] text-slate-200">
-      {/* Persistent Left Sidebar */}
-      <aside className="w-56 shrink-0 bg-[#0b0f17] border-r border-[#1b2432] flex flex-col justify-between sticky top-0 h-screen">
+    <div className="min-h-screen flex bg-canvas text-ink-1">
+      {/* Anodized Gunmetal Rack Rail Sidebar */}
+      <aside className="w-56 shrink-0 bg-rail text-[#e4e5e0] border-r border-rail-border flex flex-col justify-between sticky top-0 h-screen">
         <div>
           {/* Brand Header */}
-          <div className="h-14 px-4 flex items-center gap-2.5 border-b border-[#1b2432]">
-            <div className="w-7 h-7 rounded bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center shrink-0">
-              <Server className="w-4 h-4 text-cyan-400" />
+          <div className="h-14 px-4 flex items-center gap-2.5 border-b border-rail-border">
+            <div className="w-7 h-7 rounded bg-signal flex items-center justify-center shrink-0 shadow-sm">
+              <Server className="w-4 h-4 text-white" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-semibold tracking-tight text-slate-100 leading-none">
+              <div className="text-sm font-semibold tracking-tight text-[#f4f4f0] leading-none">
                 ClusterNAS
               </div>
-              <div className="text-[10px] font-mono text-slate-500 uppercase tracking-wider mt-1">
+              <div className="text-[10px] font-mono text-[#9ca0a7] uppercase tracking-wider mt-1">
                 FreeBSD · OpenZFS
               </div>
             </div>
@@ -88,16 +101,19 @@ export function Layout({
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs font-medium transition-colors ${
+                  className={`relative w-full flex items-center justify-between px-3 py-2 rounded text-xs font-medium transition-colors ${
                     active
-                      ? "bg-cyan-500/12 text-cyan-200 border border-cyan-500/30"
-                      : "text-slate-400 hover:text-slate-100 hover:bg-[#131a26] border border-transparent"
+                      ? "bg-rail-hover text-white"
+                      : "text-[#aeb2b8] hover:text-white hover:bg-rail-hover/60"
                   }`}
                 >
+                  {active && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-signal" />
+                  )}
                   <span className="flex items-center gap-2.5">
                     <Icon
                       className={`w-4 h-4 ${
-                        active ? "text-cyan-400" : "text-slate-500"
+                        active ? "text-signal" : "text-[#848992]"
                       }`}
                     />
                     {item.label}
@@ -106,8 +122,8 @@ export function Layout({
                     <span
                       className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${
                         critCount > 0
-                          ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-                          : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                          ? "bg-crit-bg text-crit-fg border border-crit-border"
+                          : "bg-warn-bg text-warn-fg border border-warn-border"
                       }`}
                     >
                       {unackAlerts.length}
@@ -120,30 +136,46 @@ export function Layout({
         </div>
 
         {/* Bottom Node Footer */}
-        <div className="p-3 border-t border-[#1b2432] space-y-2 text-[11px] font-mono">
-          <div className="flex items-center justify-between text-slate-400">
+        <div className="p-3 border-t border-rail-border space-y-2.5 text-[11px] font-mono">
+          <button
+            onClick={() =>
+              setTheme((t) => (t === "titanium" ? "charcoal" : "titanium"))
+            }
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-rail-hover hover:brightness-110 border border-rail-border text-[#d6d8d2] transition-all"
+            title="Switch between Titanium Gray and Charcoal Matte gray"
+          >
+            <span className="flex items-center gap-1.5">
+              <Contrast className="w-3.5 h-3.5 text-signal" />
+              Surface
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-[#9fa4ac]">
+              {theme === "titanium" ? "Titanium" : "Charcoal"}
+            </span>
+          </button>
+
+          <div className="flex items-center justify-between text-[#a7acb4]">
             <span className="flex items-center gap-1.5">
               <Radio
                 className={`w-3 h-3 ${
-                  sseConnected ? "text-emerald-400" : "text-amber-400"
+                  sseConnected ? "text-[#4ec986]" : "text-[#e3a844]"
                 }`}
               />
               SSE Stream
             </span>
-            <span className={sseConnected ? "text-emerald-400" : "text-amber-400"}>
+            <span className={sseConnected ? "text-[#4ec986]" : "text-[#e3a844]"}>
               {sseConnected ? "LIVE" : "POLL"}
             </span>
           </div>
-          <div className="flex items-center justify-between text-slate-500">
+          <div className="flex items-center justify-between text-[#8c9199]">
             <span className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3 h-3 text-cyan-400/70" />
+              <ShieldCheck className="w-3 h-3 text-signal" />
               Policy
             </span>
-            <span className="text-slate-400">ZERO-LEGACY</span>
+            <span className="text-[#c8ccd2]">ZERO-LEGACY</span>
           </div>
           {telemetry?.os_version && (
-            <div className="text-[10px] text-slate-500 truncate pt-1 border-t border-[#1b2432]/70">
-              {telemetry.os_version}
+            <div className="text-[10px] text-[#7c8189] truncate pt-1.5 border-t border-rail-border">
+              FreeBSD {telemetry.os_version}
             </div>
           )}
         </div>
@@ -151,26 +183,26 @@ export function Layout({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Sleek Top Status Bar */}
-        <header className="h-14 px-5 bg-[#0b0f17]/95 backdrop-blur border-b border-[#1b2432] sticky top-0 z-30 flex items-center justify-between gap-4">
+        {/* Machined Titanium Top Status Bar */}
+        <header className="h-14 px-5 bg-surface/95 backdrop-blur border-b border-line sticky top-0 z-30 flex items-center justify-between gap-4">
           {/* Hostname + Uptime */}
           <div className="flex items-center gap-4 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <span className="font-mono text-xs font-semibold text-slate-100 truncate">
+              <span className="w-2 h-2 rounded-full bg-ok-fg shrink-0" />
+              <span className="font-mono text-xs font-semibold text-ink-1 truncate">
                 {telemetry?.hostname ?? "clusternas"}
               </span>
             </div>
-            <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-mono text-slate-400 tabular-nums border-l border-[#1b2432] pl-4">
-              <span className="text-slate-500">UPTIME</span>
-              <span className="text-slate-200">
+            <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-mono text-ink-3 tabular-nums border-l border-line pl-4">
+              <span>UPTIME</span>
+              <span className="text-ink-1 font-medium">
                 {telemetry ? formatUptime(telemetry.uptime_seconds) : "—"}
               </span>
             </div>
             {telemetry && (
-              <div className="hidden xl:flex items-center gap-1.5 text-[11px] font-mono text-slate-400 tabular-nums border-l border-[#1b2432] pl-4">
-                <span className="text-slate-500">LOAD</span>
-                <span className="text-slate-200">
+              <div className="hidden xl:flex items-center gap-1.5 text-[11px] font-mono text-ink-3 tabular-nums border-l border-line pl-4">
+                <span>LOAD</span>
+                <span className="text-ink-1 font-medium">
                   {telemetry.load_avg.map((n) => n.toFixed(2)).join(" ")}
                 </span>
               </div>
@@ -179,27 +211,25 @@ export function Layout({
 
           {/* Right Status Pills */}
           <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-            {/* Hardware Token Lock Pill */}
             <button
               onClick={() => onSelectTab("keyvault")}
               className="focus:outline-none"
               title="Open Hardware Token Key Vault"
             >
               {keyvault?.vault_unlocked ? (
-                <Badge tone="emerald" className="cursor-pointer hover:brightness-110">
+                <Badge tone="emerald" className="cursor-pointer hover:brightness-95">
                   <Unlock className="w-3 h-3" />
                   VAULT UNLOCKED
                 </Badge>
               ) : (
-                <Badge tone="amber" className="cursor-pointer hover:brightness-110">
+                <Badge tone="amber" className="cursor-pointer hover:brightness-95">
                   <Lock className="w-3 h-3" />
                   VAULT LOCKED
                 </Badge>
               )}
             </button>
 
-            {/* Protocol Posture Badges */}
-            <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-[#1b2432]">
+            <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-line">
               <Badge
                 tone={protocols?.rustfs.running ? "cyan" : "neutral"}
                 dot
@@ -220,15 +250,14 @@ export function Layout({
               </Badge>
             </div>
 
-            {/* Live Unacknowledged Alert Counter */}
             <button
               onClick={() => onSelectTab("system")}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
                 critCount > 0
-                  ? "bg-rose-500/15 border-rose-500/40 text-rose-200"
+                  ? "bg-crit-bg border-crit-border text-crit-fg"
                   : unackAlerts.length > 0
-                  ? "bg-amber-500/15 border-amber-500/40 text-amber-200"
-                  : "bg-[#131a26] border-[#1b2432] text-slate-400 hover:text-slate-200"
+                  ? "bg-warn-bg border-warn-border text-warn-fg"
+                  : "bg-well border-line text-ink-2 hover:text-ink-1"
               }`}
               title="View active alerts"
             >
@@ -236,15 +265,14 @@ export function Layout({
               <span className="tabular-nums">{unackAlerts.length}</span>
             </button>
 
-            {/* Manual Refresh */}
             <button
               onClick={onRefresh}
               disabled={refreshing}
-              className="p-1.5 rounded bg-[#131a26] hover:bg-[#1a2333] border border-[#1b2432] text-slate-400 hover:text-cyan-300 transition-colors disabled:opacity-50"
+              className="p-1.5 rounded bg-well hover:bg-hover border border-line text-ink-2 hover:text-signal transition-colors disabled:opacity-50"
               title="Refresh telemetry and state"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-cyan-400" : ""}`}
+                className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-signal" : ""}`}
               />
             </button>
           </div>

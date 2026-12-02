@@ -88,16 +88,16 @@ export function OverviewPage({
       {/* Page Title */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-slate-100 tracking-tight">
+          <h1 className="text-lg font-semibold text-ink-1 tracking-tight">
             System Overview
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ink-2">
             Real-time FreeBSD telemetry, ZFS storage pools, hardware key vault,
             and protocol posture
           </p>
         </div>
         {telemetry && (
-          <div className="text-[11px] font-mono text-slate-500 tabular-nums">
+          <div className="text-[11px] font-mono text-ink-3 tabular-nums">
             {telemetry.cpu_model} · {telemetry.cpu_cores} cores · synced{" "}
             {formatRelativeTime(telemetry.collected_at)}
           </div>
@@ -182,7 +182,7 @@ export function OverviewPage({
       <Panel>
         <div className="p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-ink-2">
               Protocol Posture
             </span>
             <Badge
@@ -229,7 +229,7 @@ export function OverviewPage({
                   : "Disable Legacy SMB/NFS"}
               </Button>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono text-ok-fg">
                 <ShieldCheck className="w-4 h-4" />
                 Zero-Legacy Policy Compliant
               </span>
@@ -286,11 +286,11 @@ export function OverviewPage({
                   return (
                     <div
                       key={pool.name}
-                      className="p-3.5 rounded bg-[#080b10] border border-[#1b2432] space-y-3"
+                      className="p-3.5 rounded bg-well border border-line space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-semibold text-slate-100">
+                          <span className="font-mono text-sm font-semibold text-ink-1">
                             {pool.name}
                           </span>
                           <Badge tone={healthy ? "emerald" : "rose"} dot>
@@ -317,27 +317,27 @@ export function OverviewPage({
 
                       <div className="space-y-1">
                         <div className="flex justify-between text-xs font-mono tabular-nums">
-                          <span className="text-slate-400">
+                          <span className="text-ink-2">
                             {formatBytes(pool.alloc_bytes)} /{" "}
                             {formatBytes(pool.size_bytes)}
                           </span>
-                          <span className="text-slate-200">{pool.cap_pct}%</span>
+                          <span className="text-ink-1">{pool.cap_pct}%</span>
                         </div>
-                        <div className="w-full h-1.5 bg-[#0f141d] rounded-full overflow-hidden border border-[#1b2432]">
+                        <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden border border-line">
                           <div
                             className={`h-full ${
                               pool.cap_pct >= 90
-                                ? "bg-rose-500"
+                                ? "bg-crit-fg"
                                 : pool.cap_pct >= 80
-                                ? "bg-amber-500"
-                                : "bg-cyan-400"
+                                ? "bg-warn-fg"
+                                : "bg-signal"
                             }`}
                             style={{ width: `${Math.min(100, pool.cap_pct)}%` }}
                           />
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-1 border-t border-[#1b2432]">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-ink-2 pt-1 border-t border-line">
                         <span>{pool.datasets.length} datasets</span>
                         <span>Frag {pool.frag_pct}%</span>
                         <span>Free {formatBytes(pool.free_bytes, 1)}</span>
@@ -365,7 +365,7 @@ export function OverviewPage({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#1b2432] text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                    <tr className="border-b border-line text-[10px] font-mono uppercase tracking-wider text-ink-3">
                       <th className="py-2.5 px-4">Interface</th>
                       <th className="py-2.5 px-3">Status</th>
                       <th className="py-2.5 px-3">Speed</th>
@@ -374,7 +374,7 @@ export function OverviewPage({
                       <th className="py-2.5 px-4 text-right">RX / TX</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1b2432]/70 text-xs font-mono">
+                  <tbody className="divide-y divide-line/70 text-xs font-mono">
                     {telemetry.interfaces.map((iface) => {
                       const up =
                         iface.status.toLowerCase().includes("active") ||
@@ -383,9 +383,9 @@ export function OverviewPage({
                       return (
                         <tr
                           key={iface.name}
-                          className="hover:bg-[#131a26]/60 transition-colors"
+                          className="hover:bg-well/60 transition-colors"
                         >
-                          <td className="py-2.5 px-4 font-semibold text-slate-100">
+                          <td className="py-2.5 px-4 font-semibold text-ink-1">
                             <span className="flex items-center gap-2">
                               {iface.name}
                               {is10g && <Badge tone="cyan">10GbE</Badge>}
@@ -399,34 +399,34 @@ export function OverviewPage({
                               {iface.status}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-300 tabular-nums">
+                          <td className="py-2.5 px-3 text-ink-2 tabular-nums">
                             {formatSpeed(iface.speed_mbps)}
                           </td>
-                          <td className="py-2.5 px-3 text-slate-300">
+                          <td className="py-2.5 px-3 text-ink-2">
                             {iface.addresses.length > 0 ? (
                               <div className="flex flex-wrap gap-1">
                                 {iface.addresses.map((addr) => (
                                   <span
                                     key={addr}
-                                    className="px-1.5 py-0.5 rounded bg-[#080b10] border border-[#1b2432] text-[11px]"
+                                    className="px-1.5 py-0.5 rounded bg-well border border-line text-[11px]"
                                   >
                                     {addr}
                                   </span>
                                 ))}
                               </div>
                             ) : (
-                              <span className="text-slate-500">—</span>
+                              <span className="text-ink-3">—</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right text-slate-400 tabular-nums">
+                          <td className="py-2.5 px-3 text-right text-ink-2 tabular-nums">
                             {iface.mtu}
                           </td>
-                          <td className="py-2.5 px-4 text-right text-slate-300 tabular-nums whitespace-nowrap">
-                            <span className="text-cyan-300">
+                          <td className="py-2.5 px-4 text-right text-ink-2 tabular-nums whitespace-nowrap">
+                            <span className="text-signal">
                               ↓ {formatBytes(iface.rx_bytes, 1)}
                             </span>{" "}
-                            <span className="text-slate-600">/</span>{" "}
-                            <span className="text-emerald-300">
+                            <span className="text-ink-3">/</span>{" "}
+                            <span className="text-ok-fg">
                               ↑ {formatBytes(iface.tx_bytes, 1)}
                             </span>
                           </td>
@@ -459,8 +459,8 @@ export function OverviewPage({
               }
             />
             <div className="p-4 space-y-3 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-[#1b2432]">
-                <span className="text-slate-400">Vault State</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-line">
+                <span className="text-ink-2">Vault State</span>
                 <Badge
                   tone={keyvault?.vault_unlocked ? "emerald" : "amber"}
                   dot
@@ -468,16 +468,16 @@ export function OverviewPage({
                   {keyvault?.vault_unlocked ? "UNLOCKED" : "LOCKED"}
                 </Badge>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-[#1b2432]">
-                <span className="text-slate-400">Active Backend</span>
-                <span className="font-mono text-slate-200">
+              <div className="flex items-center justify-between py-1.5 border-b border-line">
+                <span className="text-ink-2">Active Backend</span>
+                <span className="font-mono text-ink-1">
                   {keyvault
                     ? formatBackendLabel(keyvault.active_vault_backend)
                     : "—"}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-[#1b2432]">
-                <span className="text-slate-400">TPM 2.0 Device</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-line">
+                <span className="text-ink-2">TPM 2.0 Device</span>
                 <Badge
                   tone={
                     keyvault?.tpm2_sealed
@@ -494,17 +494,17 @@ export function OverviewPage({
                     : "ABSENT"}
                 </Badge>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-[#1b2432]">
-                <span className="text-slate-400">USB Key Tokens</span>
-                <span className="font-mono text-slate-200 tabular-nums">
+              <div className="flex items-center justify-between py-1.5 border-b border-line">
+                <span className="text-ink-2">USB Key Tokens</span>
+                <span className="font-mono text-ink-1 tabular-nums">
                   {keyvault
                     ? `${keyvault.usb_tokens.filter((t) => t.enrolled).length} enrolled / ${keyvault.usb_tokens.length} detected`
                     : "—"}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-400">Boot Disk GELI</span>
-                <span className="font-mono text-cyan-300">
+                <span className="text-ink-2">Boot Disk GELI</span>
+                <span className="font-mono text-signal">
                   {keyvault?.boot_geli.provider || "Not detected"}
                 </span>
               </div>
@@ -529,16 +529,16 @@ export function OverviewPage({
             />
             {unackAlerts.length === 0 ? (
               <div className="p-6 text-center space-y-1.5">
-                <CheckCircle2 className="w-6 h-6 text-emerald-400 mx-auto" />
-                <div className="text-xs font-medium text-slate-200">
+                <CheckCircle2 className="w-6 h-6 text-ok-fg mx-auto" />
+                <div className="text-xs font-medium text-ink-1">
                   All systems nominal
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-ink-3">
                   No unacknowledged hardware, ZFS, or policy alerts.
                 </div>
               </div>
             ) : (
-              <div className="divide-y divide-[#1b2432] max-h-80 overflow-y-auto">
+              <div className="divide-y divide-line max-h-80 overflow-y-auto">
                 {unackAlerts.slice(0, 6).map((alert) => (
                   <div key={alert.id} className="p-3.5 space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
@@ -554,7 +554,7 @@ export function OverviewPage({
                         >
                           {alert.severity.toUpperCase()}
                         </Badge>
-                        <span className="text-xs font-medium text-slate-100 truncate">
+                        <span className="text-xs font-medium text-ink-1 truncate">
                           {alert.title}
                         </span>
                       </div>
@@ -566,10 +566,10 @@ export function OverviewPage({
                         Ack
                       </Button>
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                    <p className="text-[11px] text-ink-2 leading-relaxed">
                       {alert.message}
                     </p>
-                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-ink-3">
                       <span>{alert.source}</span>
                       <span>{formatRelativeTime(alert.updated_at)}</span>
                     </div>

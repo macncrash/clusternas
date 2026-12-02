@@ -2,17 +2,78 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+html[data-theme="titanium"] {
+  --cn-canvas: #dcded8;
+  --cn-surface: #f2f2ee;
+  --cn-well: #e5e6e0;
+  --cn-hover: #d8dad2;
+  --cn-rail: #26282b;
+  --cn-rail-hover: #313438;
+  --cn-rail-border: #383b40;
+  --cn-code: #222427;
+  --cn-code-header: #1c1e20;
+  --cn-border: #c5c7be;
+  --cn-border-strong: #a7aaa0;
+  --cn-ink-1: #181a1d;
+  --cn-ink-2: #464a50;
+  --cn-ink-3: #6c7178;
+  --cn-signal: #cc4120;
+  --cn-signal-soft: rgba(204, 65, 32, 0.11);
+  --cn-signal-border: rgba(204, 65, 32, 0.36);
+  --cn-ok-fg: #186a40;
+  --cn-ok-bg: #dcefe4;
+  --cn-ok-border: #9bd1b3;
+  --cn-warn-fg: #8f540a;
+  --cn-warn-bg: #f6ead2;
+  --cn-warn-border: #d9b677;
+  --cn-crit-fg: #b4232d;
+  --cn-crit-bg: #f7dfe1;
+  --cn-crit-border: #df9ba0;
+  --cn-shadow: 0 1px 2px rgba(24, 26, 29, 0.06);
+}
+
+html[data-theme="charcoal"] {
+  --cn-canvas: #202224;
+  --cn-surface: #2a2c2f;
+  --cn-well: #232528;
+  --cn-hover: #33363a;
+  --cn-rail: #18191b;
+  --cn-rail-hover: #25272a;
+  --cn-rail-border: #313438;
+  --cn-code: #181a1c;
+  --cn-code-header: #141517;
+  --cn-border: #3b3e43;
+  --cn-border-strong: #50545b;
+  --cn-ink-1: #ecece9;
+  --cn-ink-2: #b4b8be;
+  --cn-ink-3: #838890;
+  --cn-signal: #e25634;
+  --cn-signal-soft: rgba(226, 86, 52, 0.16);
+  --cn-signal-border: rgba(226, 86, 52, 0.42);
+  --cn-ok-fg: #54c489;
+  --cn-ok-bg: rgba(42, 168, 102, 0.15);
+  --cn-ok-border: rgba(42, 168, 102, 0.38);
+  --cn-warn-fg: #e7ac4c;
+  --cn-warn-bg: rgba(218, 152, 42, 0.15);
+  --cn-warn-border: rgba(218, 152, 42, 0.38);
+  --cn-crit-fg: #f07179;
+  --cn-crit-bg: rgba(216, 62, 72, 0.16);
+  --cn-crit-border: rgba(216, 62, 72, 0.40);
+  --cn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
-    background-color: #080b10;
-    color: #e2e8f0;
+    background-color: var(--cn-canvas);
+    color: var(--cn-ink-1);
   }
 
   * {
-    border-color: #1b2432;
+    border-color: var(--cn-border);
   }
 }
 
@@ -20,21 +81,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision engineering scrollbars */
+.cn-panel {
+  background-color: var(--cn-surface);
+  border: 1px solid var(--cn-border);
+  box-shadow: var(--cn-shadow);
+}
+
+/* Precision machined scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #080b10;
+  background: var(--cn-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1b2432;
+  background: var(--cn-border-strong);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2b394f;
+  background: var(--cn-ink-3);
 }

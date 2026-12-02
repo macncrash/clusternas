@@ -133,10 +133,10 @@ export function SystemBackupsPage({
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-lg font-semibold text-slate-100 tracking-tight">
+        <h1 className="text-lg font-semibold text-ink-1 tracking-tight">
           System Alerts & Configuration Backup
         </h1>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-ink-2">
           Real-time NAS alert management plus versioned redacted & Argon2id + AES-256-GCM encrypted config export/restore
         </p>
       </div>
@@ -147,16 +147,16 @@ export function SystemBackupsPage({
           <PanelHeader
             title="Export Configuration Backup"
             subtitle="Redacted JSON (git-safe) or AES-256-GCM encrypted full bundle (.cnas.enc)"
-            icon={<Download className="w-4 h-4 text-cyan-400" />}
+            icon={<Download className="w-4 h-4 text-signal" />}
           />
           <div className="p-4 space-y-4">
-            <div className="p-3 rounded bg-[#0a0f17] border border-[#1b2432] flex items-center justify-between gap-3">
+            <div className="p-3 rounded bg-well border border-line flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-medium text-slate-100 flex items-center gap-1.5">
-                  <FileJson className="w-3.5 h-3.5 text-cyan-400" />
+                <div className="text-xs font-medium text-ink-1 flex items-center gap-1.5">
+                  <FileJson className="w-3.5 h-3.5 text-signal" />
                   Redacted JSON Config
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-ink-2 mt-0.5">
                   Strips RustFS secret keys, WebDAV hashes, and API tokens. Safe for GitHub / version control.
                 </div>
               </div>
@@ -171,12 +171,12 @@ export function SystemBackupsPage({
               </Button>
             </div>
 
-            <div className="p-3 rounded bg-[#0a0f17] border border-[#1b2432] space-y-2.5">
-              <div className="text-xs font-medium text-slate-100 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="p-3 rounded bg-well border border-line space-y-2.5">
+              <div className="text-xs font-medium text-ink-1 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-ok-fg" />
                 Full Encrypted Bundle (.cnas.enc)
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[11px] text-ink-2">
                 Includes full shares, RustFS keys, alert rules, and agent settings encrypted with Argon2id + AES-256-GCM.
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -185,7 +185,7 @@ export function SystemBackupsPage({
                   value={exportPass}
                   onChange={(e) => setExportPass(e.target.value)}
                   placeholder="Backup passphrase (min 8 chars)"
-                  className="flex-1 min-w-[200px] bg-[#080b10] border border-[#223044] rounded px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                  className="flex-1 min-w-[200px] bg-well border border-line-strong rounded px-2.5 py-1.5 text-xs text-ink-1 focus:outline-none focus:border-ok-border"
                 />
                 <Button
                   variant="primary"
@@ -205,12 +205,12 @@ export function SystemBackupsPage({
           <PanelHeader
             title="Restore Configuration"
             subtitle="Dry-run diff preview before applying to this NAS"
-            icon={<Upload className="w-4 h-4 text-amber-400" />}
+            icon={<Upload className="w-4 h-4 text-warn-fg" />}
           />
           <div className="p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs bg-[#131b27] hover:bg-[#1a2536] border border-[#223044] text-slate-200">
-                <Upload className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs bg-well hover:bg-hover border border-line-strong text-ink-1">
+                <Upload className="w-3.5 h-3.5 text-signal" />
                 Load .json / .cnas.enc
                 <input
                   type="file"
@@ -224,7 +224,7 @@ export function SystemBackupsPage({
                 value={restorePass}
                 onChange={(e) => setRestorePass(e.target.value)}
                 placeholder="Passphrase (if encrypted)"
-                className="flex-1 bg-[#080b10] border border-[#223044] rounded px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                className="flex-1 bg-well border border-line-strong rounded px-2.5 py-1.5 text-xs text-ink-1 focus:outline-none focus:border-signal"
               />
             </div>
 
@@ -233,7 +233,7 @@ export function SystemBackupsPage({
               value={restoreText}
               onChange={(e) => setRestoreText(e.target.value)}
               placeholder="Paste BackupBundle JSON here or upload a file above..."
-              className="w-full bg-[#080b10] border border-[#223044] rounded p-2.5 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-cyan-500"
+              className="w-full bg-well border border-line-strong rounded p-2.5 text-[11px] font-mono text-ink-2 focus:outline-none focus:border-signal"
             />
 
             <div className="flex items-center gap-2">
@@ -258,18 +258,18 @@ export function SystemBackupsPage({
             </div>
 
             {restoreResult && (
-              <div className="p-2.5 rounded bg-[#0a0f17] border border-[#223044] space-y-1">
-                <div className="text-[11px] font-mono text-cyan-300">
+              <div className="p-2.5 rounded bg-well border border-line-strong space-y-1">
+                <div className="text-[11px] font-mono text-signal">
                   {restoreResult.applied
                     ? "Applied changes:"
                     : "Dry-run preview:"}
                 </div>
                 {restoreResult.diff_summary.length === 0 ? (
-                  <div className="text-xs text-slate-400">
+                  <div className="text-xs text-ink-2">
                     Configuration matches active settings (no changes).
                   </div>
                 ) : (
-                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] font-mono text-slate-300">
+                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] font-mono text-ink-2">
                     {restoreResult.diff_summary.map((line, idx) => (
                       <li key={idx}>{line}</li>
                     ))}
@@ -286,14 +286,14 @@ export function SystemBackupsPage({
         <PanelHeader
           title="System Alerts"
           subtitle="Published in real time to Web UI SSE and MCP resource subscribers"
-          icon={<Bell className="w-4 h-4 text-amber-400" />}
+          icon={<Bell className="w-4 h-4 text-warn-fg" />}
           action={
-            <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={showAcked}
                 onChange={(e) => setShowAcked(e.target.checked)}
-                className="rounded border-slate-600 bg-[#080b10]"
+                className="rounded border-line-strong bg-well"
               />
               Show acknowledged
             </label>
@@ -302,7 +302,7 @@ export function SystemBackupsPage({
         <div className="p-4">
           {visibleAlerts.length === 0 ? (
             <EmptyState
-              icon={<CheckCircle2 className="w-6 h-6 text-emerald-400" />}
+              icon={<CheckCircle2 className="w-6 h-6 text-ok-fg" />}
               title="All clear"
               description="No unacknowledged alerts across ZFS pools, SMART drives, protocols, or Hardware Key Vault."
             />
@@ -311,16 +311,16 @@ export function SystemBackupsPage({
               {visibleAlerts.map((a) => (
                 <div
                   key={a.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-[#0a0f17] border border-[#1b2432]"
+                  className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-well border border-line"
                 >
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     <AlertTriangle
                       className={`w-4 h-4 shrink-0 mt-0.5 ${
                         a.severity === "critical"
-                          ? "text-rose-400"
+                          ? "text-crit-fg"
                           : a.severity === "warning"
-                          ? "text-amber-400"
-                          : "text-cyan-400"
+                          ? "text-warn-fg"
+                          : "text-signal"
                       }`}
                     />
                     <div className="min-w-0">
@@ -336,14 +336,14 @@ export function SystemBackupsPage({
                         >
                           {a.severity.toUpperCase()}
                         </Badge>
-                        <span className="text-xs font-medium text-slate-100">
+                        <span className="text-xs font-medium text-ink-1">
                           {a.title}
                         </span>
-                        <span className="text-[10px] font-mono text-slate-500">
+                        <span className="text-[10px] font-mono text-ink-3">
                           {a.source} · {formatRelativeTime(a.updated_at)}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-400 mt-0.5">
+                      <div className="text-xs text-ink-2 mt-0.5">
                         {a.message}
                       </div>
                     </div>

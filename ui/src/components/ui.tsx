@@ -5,19 +5,19 @@ import { copyToClipboard } from "../lib/format";
 export type Tone = "neutral" | "cyan" | "emerald" | "amber" | "rose";
 
 const badgeStyles: Record<Tone, string> = {
-  neutral: "bg-slate-800/70 text-slate-300 border-slate-700/70",
-  cyan: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
-  emerald: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
-  amber: "bg-amber-500/10 text-amber-300 border-amber-500/30",
-  rose: "bg-rose-500/10 text-rose-300 border-rose-500/30",
+  neutral: "bg-well text-ink-2 border-line",
+  cyan: "bg-signal-soft text-signal border-signal-border",
+  emerald: "bg-ok-bg text-ok-fg border-ok-border",
+  amber: "bg-warn-bg text-warn-fg border-warn-border",
+  rose: "bg-crit-bg text-crit-fg border-crit-border",
 };
 
 const dotStyles: Record<Tone, string> = {
-  neutral: "bg-slate-400",
-  cyan: "bg-cyan-400",
-  emerald: "bg-emerald-400",
-  amber: "bg-amber-400",
-  rose: "bg-rose-400",
+  neutral: "bg-ink-3",
+  cyan: "bg-signal",
+  emerald: "bg-ok-fg",
+  amber: "bg-warn-fg",
+  rose: "bg-crit-fg",
 };
 
 export function Badge({
@@ -48,11 +48,7 @@ export function Panel({
   children: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <div className={`bg-[#0f141d] border border-[#1b2432] rounded-md ${className}`}>
-      {children}
-    </div>
-  );
+  return <div className={`cn-panel rounded ${className}`}>{children}</div>;
 }
 
 export function PanelHeader({
@@ -67,15 +63,15 @@ export function PanelHeader({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#1b2432]">
+    <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
       <div className="flex items-center gap-2.5 min-w-0">
-        {icon && <span className="text-cyan-400 shrink-0">{icon}</span>}
+        {icon && <span className="text-signal shrink-0">{icon}</span>}
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-slate-100 tracking-tight truncate">
+          <h2 className="text-sm font-semibold text-ink-1 tracking-tight truncate">
             {title}
           </h2>
           {subtitle && (
-            <p className="text-xs text-slate-400 truncate mt-0.5">{subtitle}</p>
+            <p className="text-xs text-ink-3 truncate mt-0.5">{subtitle}</p>
           )}
         </div>
       </div>
@@ -88,15 +84,15 @@ type ButtonVariant = "primary" | "secondary" | "danger" | "ghost" | "emerald";
 
 const buttonStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/40",
+    "bg-signal hover:brightness-110 text-white border border-signal shadow-sm",
   emerald:
-    "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/40",
+    "bg-ok-bg hover:brightness-95 text-ok-fg border border-ok-border",
   secondary:
-    "bg-[#141b27] hover:bg-[#1a2333] text-slate-200 border border-[#243044]",
+    "bg-well hover:bg-hover text-ink-1 border border-line-strong",
   danger:
-    "bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/40",
+    "bg-crit-bg hover:brightness-95 text-crit-fg border border-crit-border",
   ghost:
-    "bg-transparent hover:bg-[#141b27] text-slate-300 border border-transparent",
+    "bg-transparent hover:bg-well text-ink-2 hover:text-ink-1 border border-transparent",
 };
 
 export function Button({
@@ -120,7 +116,7 @@ export function Button({
   return (
     <button
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 font-medium rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${sizeClass} ${buttonStyles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 font-medium rounded transition-all disabled:opacity-40 disabled:cursor-not-allowed ${sizeClass} ${buttonStyles[variant]} ${className}`}
       {...rest}
     >
       {children}
@@ -145,33 +141,33 @@ export function KpiCard({
 }) {
   const barColor =
     tone === "rose"
-      ? "bg-rose-500"
+      ? "bg-crit-fg"
       : tone === "amber"
-      ? "bg-amber-500"
+      ? "bg-warn-fg"
       : tone === "emerald"
-      ? "bg-emerald-500"
-      : "bg-cyan-400";
+      ? "bg-ok-fg"
+      : "bg-signal";
 
   return (
     <Panel className="p-4 flex flex-col justify-between gap-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+        <span className="text-[11px] font-mono font-medium uppercase tracking-wider text-ink-3">
           {label}
         </span>
-        {icon && <span className="text-slate-500">{icon}</span>}
+        {icon && <span className="text-ink-3">{icon}</span>}
       </div>
       <div>
-        <div className="text-xl font-mono font-semibold text-slate-100 tabular-nums tracking-tight">
+        <div className="text-xl font-mono font-semibold text-ink-1 tabular-nums tracking-tight">
           {value}
         </div>
         {subvalue && (
-          <div className="text-xs font-mono text-slate-400 tabular-nums mt-0.5 truncate">
+          <div className="text-xs font-mono text-ink-2 tabular-nums mt-0.5 truncate">
             {subvalue}
           </div>
         )}
       </div>
       {typeof barPct === "number" && (
-        <div className="w-full h-1.5 bg-[#080b10] rounded-full overflow-hidden border border-[#1b2432]">
+        <div className="w-full h-1.5 bg-well rounded-full overflow-hidden border border-line">
           <div
             className={`h-full transition-all duration-300 ${barColor}`}
             style={{ width: `${Math.max(0, Math.min(100, barPct))}%` }}
@@ -203,12 +199,12 @@ export function CopyButton({
     <Button variant="secondary" size={size} onClick={handleCopy} type="button">
       {copied ? (
         <>
-          <Check className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-emerald-300">Copied</span>
+          <Check className="w-3.5 h-3.5 text-ok-fg" />
+          <span className="text-ok-fg">Copied</span>
         </>
       ) : (
         <>
-          <Copy className="w-3.5 h-3.5 text-slate-400" />
+          <Copy className="w-3.5 h-3.5 text-ink-3" />
           <span>{label}</span>
         </>
       )}
@@ -224,14 +220,14 @@ export function CodeBlock({
   label?: string;
 }) {
   return (
-    <div className="bg-[#080b10] border border-[#1b2432] rounded overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#1b2432] bg-[#0c1018]">
-        <span className="text-[11px] font-mono text-slate-400">
+    <div className="bg-code border border-rail-border rounded overflow-hidden">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-rail-border bg-code-header">
+        <span className="text-[11px] font-mono text-[#a3a8b0]">
           {label || "command"}
         </span>
         <CopyButton value={code} />
       </div>
-      <pre className="p-3 text-xs font-mono text-cyan-200/95 overflow-x-auto leading-relaxed whitespace-pre-wrap break-all">
+      <pre className="p-3 text-xs font-mono text-[#e8e9e4] overflow-x-auto leading-relaxed whitespace-pre-wrap break-all">
         {code}
       </pre>
     </div>
@@ -255,20 +251,20 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4">
       <div
-        className={`w-full ${maxWidth} bg-[#0f141d] border border-[#243044] rounded-md shadow-2xl max-h-[90vh] flex flex-col`}
+        className={`w-full ${maxWidth} bg-surface border border-line-strong rounded shadow-2xl max-h-[90vh] flex flex-col`}
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#1b2432]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-line">
           <div>
-            <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
+            <h3 className="text-sm font-semibold text-ink-1">{title}</h3>
             {subtitle && (
-              <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>
+              <p className="text-xs text-ink-3 mt-0.5">{subtitle}</p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-100 rounded hover:bg-[#182130]"
+            className="p-1 text-ink-3 hover:text-ink-1 rounded hover:bg-well"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -293,10 +289,10 @@ export function EmptyState({
 }) {
   return (
     <div className="py-10 px-6 text-center flex flex-col items-center gap-2">
-      {icon && <div className="text-slate-600 mb-1">{icon}</div>}
-      <p className="text-sm font-medium text-slate-300">{title}</p>
+      {icon && <div className="text-ink-3 mb-1">{icon}</div>}
+      <p className="text-sm font-medium text-ink-1">{title}</p>
       {description && (
-        <p className="text-xs text-slate-500 max-w-md">{description}</p>
+        <p className="text-xs text-ink-3 max-w-md">{description}</p>
       )}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -323,12 +319,12 @@ export function ToastStack({
       {toasts.map((t) => {
         const border =
           t.tone === "error"
-            ? "border-rose-500/50"
+            ? "border-crit-border"
             : t.tone === "warning"
-            ? "border-amber-500/50"
+            ? "border-warn-border"
             : t.tone === "success"
-            ? "border-emerald-500/50"
-            : "border-cyan-500/40";
+            ? "border-ok-border"
+            : "border-signal-border";
         const Icon =
           t.tone === "error"
             ? XCircle
@@ -339,32 +335,30 @@ export function ToastStack({
             : Info;
         const iconColor =
           t.tone === "error"
-            ? "text-rose-400"
+            ? "text-crit-fg"
             : t.tone === "warning"
-            ? "text-amber-400"
+            ? "text-warn-fg"
             : t.tone === "success"
-            ? "text-emerald-400"
-            : "text-cyan-400";
+            ? "text-ok-fg"
+            : "text-signal";
 
         return (
           <div
             key={t.id}
-            className={`bg-[#0f141d] border ${border} rounded-md p-3 shadow-xl flex items-start gap-2.5`}
+            className={`cn-panel border ${border} rounded p-3 shadow-lg flex items-start gap-2.5`}
           >
             <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${iconColor}`} />
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-slate-100">
-                {t.title}
-              </div>
+              <div className="text-xs font-semibold text-ink-1">{t.title}</div>
               {t.detail && (
-                <div className="text-[11px] text-slate-400 mt-0.5 break-words">
+                <div className="text-[11px] text-ink-2 mt-0.5 break-words">
                   {t.detail}
                 </div>
               )}
             </div>
             <button
               onClick={() => onDismiss(t.id)}
-              className="text-slate-500 hover:text-slate-200"
+              className="text-ink-3 hover:text-ink-1"
             >
               <X className="w-3.5 h-3.5" />
             </button>

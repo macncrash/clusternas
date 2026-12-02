@@ -170,10 +170,10 @@ export function KeyVaultPage({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-slate-100 tracking-tight">
+          <h1 className="text-lg font-semibold text-ink-1 tracking-tight">
             Hardware Token Key Vault
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ink-2">
             TPM 2.0 hardware sealing, USB key token custody, OpenZFS AES-256-GCM
             volume locks, and FreeBSD GELI boot migration
           </p>
@@ -188,10 +188,10 @@ export function KeyVaultPage({
 
       {/* Recovery Key Banner (shown right after enrollment) */}
       {recoveryKeyHex && (
-        <Panel className="border-amber-500/50 bg-amber-500/5">
+        <Panel className="border-warn-border bg-warn-bg">
           <div className="p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-amber-300 text-xs font-semibold">
+              <div className="flex items-center gap-2 text-warn-fg text-xs font-semibold">
                 <AlertTriangle className="w-4 h-4" />
                 Save Emergency Recovery Key Immediately (Shown Once)
               </div>
@@ -206,7 +206,7 @@ export function KeyVaultPage({
                 </Button>
               </div>
             </div>
-            <div className="p-3 rounded bg-[#080b10] border border-amber-500/30 font-mono text-xs text-amber-200 break-all">
+            <div className="p-3 rounded bg-well border border-warn-border font-mono text-xs text-warn-fg break-all">
               {recoveryKeyHex}
             </div>
           </div>
@@ -242,19 +242,19 @@ export function KeyVaultPage({
           />
           <div className="p-4 space-y-4">
             <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-              <div className="p-3 rounded bg-[#080b10] border border-[#1b2432]">
-                <div className="text-[10px] text-slate-500 uppercase">
+              <div className="p-3 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase">
                   Device Node
                 </div>
-                <div className="text-slate-100 mt-1">
+                <div className="text-ink-1 mt-1">
                   {keyvault?.tpm2_device || "/dev/tpm0 (none)"}
                 </div>
               </div>
-              <div className="p-3 rounded bg-[#080b10] border border-[#1b2432]">
-                <div className="text-[10px] text-slate-500 uppercase">
+              <div className="p-3 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase">
                   Vault Backend
                 </div>
-                <div className="text-cyan-300 mt-1">
+                <div className="text-signal mt-1">
                   {keyvault
                     ? formatBackendLabel(keyvault.active_vault_backend)
                     : "—"}
@@ -262,14 +262,14 @@ export function KeyVaultPage({
               </div>
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-ink-2 leading-relaxed">
               Enrolling TPM 2.0 generates a 256-bit vault master key sealed
               inside the motherboard TPM. For dual-custody security, combine TPM
               2.0 with a removable USB Hardware Token.
             </p>
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] font-mono text-slate-500">
+              <span className="text-[11px] font-mono text-ink-3">
                 {keyvault?.tpm2_sealed
                   ? "Master key is sealed to TPM 2.0"
                   : "Ready to initialize TPM 2.0 key sealing"}
@@ -299,7 +299,7 @@ export function KeyVaultPage({
           />
           <div className="p-4 space-y-4">
             {usbTokens.length === 0 ? (
-              <div className="p-3 rounded bg-[#080b10] border border-[#1b2432] text-xs text-slate-400">
+              <div className="p-3 rounded bg-well border border-line text-xs text-ink-2">
                 No USB tokens detected via usbconfig/geom. Insert a USB key
                 drive and refresh.
               </div>
@@ -311,17 +311,17 @@ export function KeyVaultPage({
                     onClick={() => {
                       if (t.block_device) setUsbDevice(t.block_device);
                     }}
-                    className={`p-2.5 rounded bg-[#080b10] border flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                    className={`p-2.5 rounded bg-well border flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
                       usbDevice && usbDevice === t.block_device
-                        ? "border-cyan-500/50"
-                        : "border-[#1b2432] hover:border-[#2a374d]"
+                        ? "border-signal-border"
+                        : "border-line hover:border-line-strong"
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="font-mono font-semibold text-slate-100 truncate">
+                      <div className="font-mono font-semibold text-ink-1 truncate">
                         {t.vendor} {t.product}
                       </div>
-                      <div className="font-mono text-[11px] text-slate-400">
+                      <div className="font-mono text-[11px] text-ink-2">
                         {t.ugen} · {t.vendor_id}:{t.product_id}
                         {t.block_device ? ` · /dev/${t.block_device}` : ""}
                       </div>
@@ -337,9 +337,9 @@ export function KeyVaultPage({
             {/* Enroll USB Wizard Form */}
             <form
               onSubmit={handleEnrollUsb}
-              className="space-y-2.5 pt-3 border-t border-[#1b2432]"
+              className="space-y-2.5 pt-3 border-t border-line"
             >
-              <div className="text-[11px] font-mono uppercase text-slate-400">
+              <div className="text-[11px] font-mono uppercase text-ink-2">
                 Enroll USB Hardware Token Wizard
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -349,7 +349,7 @@ export function KeyVaultPage({
                   value={usbDevice}
                   onChange={(e) => setUsbDevice(e.target.value)}
                   placeholder="Block device (e.g. da0)"
-                  className="bg-[#080b10] border border-[#1b2432] rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500/60"
+                  className="bg-well border border-line rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none focus:border-signal"
                 />
                 <input
                   type="password"
@@ -358,16 +358,16 @@ export function KeyVaultPage({
                   value={usbPassphrase}
                   onChange={(e) => setUsbPassphrase(e.target.value)}
                   placeholder="Recovery passphrase (8+ chars)"
-                  className="bg-[#080b10] border border-[#1b2432] rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500/60"
+                  className="bg-well border border-line rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none focus:border-signal"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={combineWithTpm2}
                     onChange={(e) => setCombineWithTpm2(e.target.checked)}
-                    className="accent-cyan-400"
+                    className="accent-signal"
                   />
                   Combine with TPM 2.0 (dual-factor)
                 </label>
@@ -402,7 +402,7 @@ export function KeyVaultPage({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#1b2432] text-[10px] font-mono uppercase text-slate-500">
+                <tr className="border-b border-line text-[10px] font-mono uppercase text-ink-3">
                   <th className="py-2.5 px-4">Target Volume</th>
                   <th className="py-2.5 px-3">Kind</th>
                   <th className="py-2.5 px-3">Key ID</th>
@@ -412,20 +412,20 @@ export function KeyVaultPage({
                   <th className="py-2.5 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1b2432]/70 text-xs font-mono">
+              <tbody className="divide-y divide-line/70 text-xs font-mono">
                 {enrolledVolumes.map((vol) => (
-                  <tr key={vol.key_id} className="hover:bg-[#131a26]/50">
-                    <td className="py-2.5 px-4 font-semibold text-slate-100">
+                  <tr key={vol.key_id} className="hover:bg-well/50">
+                    <td className="py-2.5 px-4 font-semibold text-ink-1">
                       {vol.target}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-400">{vol.kind}</td>
-                    <td className="py-2.5 px-3 text-slate-400">
+                    <td className="py-2.5 px-3 text-ink-2">{vol.kind}</td>
+                    <td className="py-2.5 px-3 text-ink-2">
                       {vol.key_id.slice(0, 12)}
                     </td>
-                    <td className="py-2.5 px-3 text-cyan-300">
+                    <td className="py-2.5 px-3 text-signal">
                       {formatBackendLabel(vol.backend)}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-400">
+                    <td className="py-2.5 px-3 text-ink-2">
                       {formatRelativeTime(vol.enrolled_at)}
                     </td>
                     <td className="py-2.5 px-3">
@@ -510,7 +510,7 @@ export function KeyVaultPage({
           />
           <div className="p-4 space-y-3.5">
             {keyvault?.boot_geli.notes && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-ink-2">
                 {keyvault.boot_geli.notes}
               </p>
             )}
@@ -518,40 +518,40 @@ export function KeyVaultPage({
             {migrationPlan && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
-                  <div className="p-2.5 rounded bg-[#080b10] border border-[#1b2432]">
-                    <div className="text-[10px] text-slate-500 uppercase">
+                  <div className="p-2.5 rounded bg-well border border-line">
+                    <div className="text-[10px] text-ink-3 uppercase">
                       GELI Provider
                     </div>
-                    <div className="text-cyan-300 mt-0.5">
+                    <div className="text-signal mt-0.5">
                       {migrationPlan.provider || "nda1p3.eli"}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded bg-[#080b10] border border-[#1b2432]">
-                    <div className="text-[10px] text-slate-500 uppercase">
+                  <div className="p-2.5 rounded bg-well border border-line">
+                    <div className="text-[10px] text-ink-3 uppercase">
                       Target USB Key
                     </div>
-                    <div className="text-slate-200 mt-0.5">
+                    <div className="text-ink-1 mt-0.5">
                       {migrationPlan.usb_device || "Not attached"}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded bg-[#080b10] border border-[#1b2432]">
-                    <div className="text-[10px] text-slate-500 uppercase">
+                  <div className="p-2.5 rounded bg-well border border-line">
+                    <div className="text-[10px] text-ink-3 uppercase">
                       Metadata Backup
                     </div>
-                    <div className="text-slate-200 truncate mt-0.5">
+                    <div className="text-ink-1 truncate mt-0.5">
                       {migrationPlan.backup_path}
                     </div>
                   </div>
                 </div>
 
                 {migrationPlan.warnings.length > 0 && (
-                  <div className="p-3 rounded bg-amber-500/8 border border-amber-500/30 space-y-1">
+                  <div className="p-3 rounded bg-warn-bg border border-warn-border space-y-1">
                     {migrationPlan.warnings.map((w, idx) => (
                       <div
                         key={idx}
-                        className="flex items-start gap-2 text-xs text-amber-200"
+                        className="flex items-start gap-2 text-xs text-warn-fg"
                       >
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-warn-fg" />
                         <span>{w}</span>
                       </div>
                     ))}
@@ -560,8 +560,8 @@ export function KeyVaultPage({
 
                 {migrationPlan.commands_preview.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-slate-400">
-                      <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-ink-2">
+                      <Terminal className="w-3.5 h-3.5 text-signal" />
                       Migration Commands Preview
                     </div>
                     <CodeBlock
@@ -583,13 +583,13 @@ export function KeyVaultPage({
             icon={<Download className="w-4 h-4" />}
           />
           <form onSubmit={handleExportRecoveryKit} className="p-4 space-y-3.5">
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-ink-2 leading-relaxed">
               Export an offline encrypted recovery bundle containing wrapped
               volume keys and GELI metadata backups. Store this file on an
               air-gapped drive or password vault.
             </p>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-slate-400 mb-1.5">
+              <label className="block text-[11px] font-mono uppercase text-ink-2 mb-1.5">
                 Encryption Passphrase
               </label>
               <input
@@ -599,7 +599,7 @@ export function KeyVaultPage({
                 value={kitPassphrase}
                 onChange={(e) => setKitPassphrase(e.target.value)}
                 placeholder="Minimum 8 characters"
-                className="w-full bg-[#080b10] border border-[#1b2432] rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500/60"
+                className="w-full bg-well border border-line rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none focus:border-signal"
               />
             </div>
             <Button

@@ -337,12 +337,12 @@ export function App() {
             key={t.id}
             className={`px-3.5 py-2.5 rounded-lg border shadow-xl text-xs backdrop-blur ${
               t.tone === "error"
-                ? "bg-rose-950/90 border-rose-500/50 text-rose-100"
+                ? "bg-crit-bg border-crit-border text-crit-fg"
                 : t.tone === "warning"
-                ? "bg-amber-950/90 border-amber-500/50 text-amber-100"
+                ? "bg-warn-bg border-warn-border text-warn-fg"
                 : t.tone === "success"
-                ? "bg-emerald-950/90 border-emerald-500/50 text-emerald-100"
-                : "bg-[#111827]/95 border-cyan-500/40 text-slate-100"
+                ? "bg-ok-bg border-ok-border text-ok-fg"
+                : "bg-surface border-signal-border text-ink-1"
             }`}
           >
             <div className="font-semibold">{t.title}</div>

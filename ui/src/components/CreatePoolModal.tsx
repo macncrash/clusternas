@@ -194,7 +194,7 @@ export function CreatePoolModal({
         {/* Pool Name & Basics */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Pool Name
             </label>
             <input
@@ -202,22 +202,22 @@ export function CreatePoolModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="tank"
-              className="w-full bg-[#080b10] border border-[#1b2432] focus:border-cyan-500/60 rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none"
+              className="w-full bg-well border border-line focus:border-signal rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none"
             />
             {!validName && (
-              <p className="text-[11px] text-rose-400 mt-1">
+              <p className="text-[11px] text-crit-fg mt-1">
                 Alphanumeric, start with letter
               </p>
             )}
           </div>
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Compression
             </label>
             <select
               value={compression}
               onChange={(e) => setCompression(e.target.value)}
-              className="w-full bg-[#080b10] border border-[#1b2432] focus:border-cyan-500/60 rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none"
+              className="w-full bg-well border border-line focus:border-signal rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none"
             >
               <option value="zstd">zstd (recommended)</option>
               <option value="lz4">lz4 (low latency)</option>
@@ -226,13 +226,13 @@ export function CreatePoolModal({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Sector Alignment (ashift)
             </label>
             <select
               value={ashift}
               onChange={(e) => setAshift(Number(e.target.value))}
-              className="w-full bg-[#080b10] border border-[#1b2432] focus:border-cyan-500/60 rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none"
+              className="w-full bg-well border border-line focus:border-signal rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none"
             >
               <option value={12}>12 (4K sectors — standard)</option>
               <option value={13}>13 (8K NVMe)</option>
@@ -243,7 +243,7 @@ export function CreatePoolModal({
 
         {/* Topology Selector */}
         <div>
-          <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2">
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-2">
             VDEV Topology
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -256,19 +256,19 @@ export function CreatePoolModal({
                   onClick={() => setTopology(t.id)}
                   className={`text-left p-3 rounded border transition-colors ${
                     active
-                      ? "bg-cyan-500/12 border-cyan-500/50 text-cyan-100"
-                      : "bg-[#080b10] border-[#1b2432] text-slate-300 hover:border-[#2a374d]"
+                      ? "bg-signal-soft border-signal-border text-ink-1"
+                      : "bg-well border-line text-ink-2 hover:border-line-strong"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-semibold">
                       {t.label}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400">
+                    <span className="text-[10px] font-mono text-ink-2">
                       ≥{t.minDisks}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-1 leading-snug">
+                  <div className="text-[11px] text-ink-2 mt-1 leading-snug">
                     {t.desc}
                   </div>
                 </button>
@@ -280,9 +280,9 @@ export function CreatePoolModal({
         {/* Multi-select Available Drives */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            <label className="text-[11px] font-medium uppercase tracking-wider text-ink-2">
               Data VDEV Drives ({selectedDisks.length} selected · Est.{" "}
-              <span className="font-mono text-cyan-300">
+              <span className="font-mono text-signal">
                 {formatBytes(estimatedCapacity)}
               </span>
               )
@@ -303,7 +303,7 @@ export function CreatePoolModal({
           </div>
 
           {availableDisks.length === 0 ? (
-            <div className="p-4 rounded bg-[#080b10] border border-[#1b2432] text-xs text-slate-400">
+            <div className="p-4 rounded bg-well border border-line text-xs text-ink-2">
               No available unassigned drives detected. Wipe or release unused drives first.
             </div>
           ) : (
@@ -317,27 +317,27 @@ export function CreatePoolModal({
                     onClick={() => toggleDataDisk(d.device)}
                     className={`flex items-center justify-between gap-2 p-2.5 rounded border text-left transition-colors ${
                       checked
-                        ? "bg-cyan-500/12 border-cyan-500/50"
-                        : "bg-[#080b10] border-[#1b2432] hover:border-[#2a374d]"
+                        ? "bg-signal-soft border-signal-border"
+                        : "bg-well border-line hover:border-line-strong"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <HardDrive
                         className={`w-4 h-4 shrink-0 ${
-                          checked ? "text-cyan-400" : "text-slate-500"
+                          checked ? "text-signal" : "text-ink-3"
                         }`}
                       />
                       <div className="min-w-0">
-                        <div className="font-mono text-xs font-semibold text-slate-100 flex items-center gap-1.5">
+                        <div className="font-mono text-xs font-semibold text-ink-1 flex items-center gap-1.5">
                           /dev/{d.device}
                           <Badge tone="neutral">{d.media_type.toUpperCase()}</Badge>
                         </div>
-                        <div className="text-[11px] text-slate-400 truncate">
+                        <div className="text-[11px] text-ink-2 truncate">
                           {d.descr || d.serial}
                         </div>
                       </div>
                     </div>
-                    <div className="font-mono text-xs text-slate-200 tabular-nums shrink-0">
+                    <div className="font-mono text-xs text-ink-1 tabular-nums shrink-0">
                       {formatBytes(d.mediasize_bytes, 1)}
                     </div>
                   </button>
@@ -350,7 +350,7 @@ export function CreatePoolModal({
         {/* Optional NVMe Cache / SLOG Selector */}
         {availableNvme.length > 0 && (
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-2">
               Optional NVMe/SSD L2ARC Cache & SLOG
             </label>
             <div className="space-y-1.5">
@@ -360,11 +360,11 @@ export function CreatePoolModal({
                 return (
                   <div
                     key={d.device}
-                    className="flex items-center justify-between gap-3 px-3 py-2 rounded bg-[#080b10] border border-[#1b2432]"
+                    className="flex items-center justify-between gap-3 px-3 py-2 rounded bg-well border border-line"
                   >
-                    <div className="font-mono text-xs text-slate-200">
+                    <div className="font-mono text-xs text-ink-1">
                       /dev/{d.device}{" "}
-                      <span className="text-slate-500">
+                      <span className="text-ink-3">
                         ({formatBytes(d.mediasize_bytes, 1)} · {d.descr})
                       </span>
                     </div>
@@ -395,25 +395,25 @@ export function CreatePoolModal({
 
         {/* Security & Wipe Toggles */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <label className="flex items-start gap-2.5 p-3 rounded bg-[#080b10] border border-[#1b2432] cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3 rounded bg-well border border-line cursor-pointer">
             <input
               type="checkbox"
               checked={encryptWithToken}
               onChange={(e) => setEncryptWithToken(e.target.checked)}
-              className="mt-0.5 accent-cyan-400"
+              className="mt-0.5 accent-signal"
             />
             <div>
-              <div className="text-xs font-medium text-slate-100 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-cyan-400" />
+              <div className="text-xs font-medium text-ink-1 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-signal" />
                 AES-256-GCM Token
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-ink-2 mt-0.5">
                 Native ZFS encryption bound to Key Vault
               </div>
             </div>
           </label>
 
-          <label className="flex items-start gap-2.5 p-3 rounded bg-[#080b10] border border-[#1b2432] cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3 rounded bg-well border border-line cursor-pointer">
             <input
               type="checkbox"
               checked={wipeDisks}
@@ -421,17 +421,17 @@ export function CreatePoolModal({
               className="mt-0.5 accent-amber-400"
             />
             <div>
-              <div className="text-xs font-medium text-slate-100 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+              <div className="text-xs font-medium text-ink-1 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-warn-fg" />
                 Wipe Disks First
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-ink-2 mt-0.5">
                 Destroy existing GPT/ZFS labels prior to create
               </div>
             </div>
           </label>
 
-          <label className="flex items-start gap-2.5 p-3 rounded bg-[#080b10] border border-[#1b2432] cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3 rounded bg-well border border-line cursor-pointer">
             <input
               type="checkbox"
               checked={force}
@@ -439,11 +439,11 @@ export function CreatePoolModal({
               className="mt-0.5 accent-rose-400"
             />
             <div>
-              <div className="text-xs font-medium text-slate-100 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+              <div className="text-xs font-medium text-ink-1 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-ink-2" />
                 Force (-f)
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-ink-2 mt-0.5">
                 Override ZFS mismatched size warnings
               </div>
             </div>
@@ -452,24 +452,24 @@ export function CreatePoolModal({
 
         {/* Live ZFS Command Preview */}
         <div>
-          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
-            <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
+            <Terminal className="w-3.5 h-3.5 text-signal" />
             Live ZFS Command Preview
           </div>
-          <pre className="p-3 rounded bg-[#080b10] border border-[#1b2432] font-mono text-[11px] text-cyan-200 overflow-x-auto leading-relaxed">
+          <pre className="p-3 rounded bg-well border border-line font-mono text-[11px] text-signal overflow-x-auto leading-relaxed">
             {commandPreview}
           </pre>
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-2 border-t border-[#1b2432]">
-          <div className="text-xs text-slate-400">
+        <div className="flex items-center justify-between pt-2 border-t border-line">
+          <div className="text-xs text-ink-2">
             {!enoughDisks ? (
-              <span className="text-amber-400">
+              <span className="text-warn-fg">
                 {selectedTopo.label} requires at least {selectedTopo.minDisks} drives.
               </span>
             ) : (
-              <span className="text-emerald-400 font-mono">
+              <span className="text-ok-fg font-mono">
                 Ready to provision pool &apos;{name}&apos;
               </span>
             )}

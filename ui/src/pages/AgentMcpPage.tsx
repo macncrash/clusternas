@@ -202,10 +202,10 @@ curl -skN ${mcpUrl}/sse`,
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-slate-100 tracking-tight">
+          <h1 className="text-lg font-semibold text-ink-1 tracking-tight">
             Built-In AI Agent & MCP Server
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ink-2">
             Agentic-first FreeBSD NAS console wired directly to ClusterNAS MCP tools, telemetry resources, and alert streams
           </p>
         </div>
@@ -227,14 +227,14 @@ curl -skN ${mcpUrl}/sse`,
             <PanelHeader
               title="ClusterNAS Agent Console"
               subtitle="Read-only telemetry runs immediately · Mutating actions require human approval"
-              icon={<Bot className="w-4 h-4 text-cyan-400" />}
+              icon={<Bot className="w-4 h-4 text-signal" />}
               action={
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-slate-500">Agent:</span>
+                  <span className="text-[11px] text-ink-3">Agent:</span>
                   <select
                     value={selectedAgent}
                     onChange={(e) => void handleSelectAgent(e.target.value)}
-                    className="bg-[#0a0f17] border border-[#223044] rounded px-2 py-1 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
+                    className="bg-well border border-line-strong rounded px-2 py-1 text-xs font-mono text-signal focus:outline-none focus:border-signal"
                   >
                     <option value="clusternas-builtin">clusternas-builtin (MCP)</option>
                     {(agentInfo?.installed_agents ?? []).map((a) => (
@@ -248,15 +248,15 @@ curl -skN ${mcpUrl}/sse`,
             />
 
             {/* Quick Prompt Chips */}
-            <div className="px-4 py-2.5 border-b border-[#1b2432] flex flex-wrap gap-1.5 bg-[#0a0e14]">
+            <div className="px-4 py-2.5 border-b border-line flex flex-wrap gap-1.5 bg-well">
               {QUICK_PROMPTS.map((qp) => (
                 <button
                   key={qp}
                   disabled={sending}
                   onClick={() => void sendMessage(qp)}
-                  className="text-[11px] px-2.5 py-1 rounded bg-[#131b27] hover:bg-[#1a2536] border border-[#223044] text-slate-300 hover:text-cyan-200 transition-colors"
+                  className="text-[11px] px-2.5 py-1 rounded bg-well hover:bg-hover border border-line-strong text-ink-2 hover:text-signal transition-colors"
                 >
-                  <Sparkles className="w-3 h-3 inline mr-1 text-cyan-400" />
+                  <Sparkles className="w-3 h-3 inline mr-1 text-signal" />
                   {qp}
                 </button>
               ))}
@@ -274,11 +274,11 @@ curl -skN ${mcpUrl}/sse`,
                   <div
                     className={`max-w-[92%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed border ${
                       t.role === "user"
-                        ? "bg-cyan-500/12 border-cyan-500/30 text-cyan-100"
-                        : "bg-[#111722] border-[#1f2a3a] text-slate-200"
+                        ? "bg-signal-soft border-signal-border text-ink-1"
+                        : "bg-well border-line text-ink-1"
                     }`}
                   >
-                    <div className="flex items-center gap-2 mb-1 text-[10px] font-mono text-slate-500 uppercase">
+                    <div className="flex items-center gap-2 mb-1 text-[10px] font-mono text-ink-3 uppercase">
                       <span>{t.role === "user" ? "Operator" : t.agent || "Agent"}</span>
                       <span>·</span>
                       <span>{new Date(t.timestamp).toLocaleTimeString()}</span>
@@ -286,19 +286,19 @@ curl -skN ${mcpUrl}/sse`,
                     <div className="whitespace-pre-wrap font-sans">{t.text}</div>
 
                     {t.tool_calls && t.tool_calls.length > 0 && (
-                      <div className="mt-2.5 pt-2 border-t border-[#1e293b] space-y-1.5">
+                      <div className="mt-2.5 pt-2 border-t border-line space-y-1.5">
                         {t.tool_calls.map((tc, i) => (
                           <div
                             key={`${tc.tool}-${i}`}
-                            className="flex items-start gap-2 text-[11px] font-mono bg-[#090d14] border border-[#1b2535] rounded px-2.5 py-1.5"
+                            className="flex items-start gap-2 text-[11px] font-mono bg-well border border-line rounded px-2.5 py-1.5"
                           >
-                            <Wrench className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
+                            <Wrench className="w-3.5 h-3.5 text-signal shrink-0 mt-0.5" />
                             <div className="min-w-0 flex-1">
-                              <span className="text-cyan-300">{tc.tool}</span>{" "}
+                              <span className="text-signal">{tc.tool}</span>{" "}
                               <Badge tone={tc.status === "ok" ? "emerald" : "amber"}>
                                 {tc.status}
                               </Badge>
-                              <div className="text-slate-400 truncate mt-0.5">
+                              <div className="text-ink-2 truncate mt-0.5">
                                 {tc.summary}
                               </div>
                             </div>
@@ -308,15 +308,15 @@ curl -skN ${mcpUrl}/sse`,
                     )}
 
                     {t.pending_approval && (
-                      <div className="mt-3 p-3 rounded border border-amber-500/40 bg-amber-500/10 space-y-2">
-                        <div className="flex items-center gap-2 text-amber-300 font-semibold text-xs">
+                      <div className="mt-3 p-3 rounded border border-warn-border bg-warn-bg space-y-2">
+                        <div className="flex items-center gap-2 text-warn-fg font-semibold text-xs">
                           <ShieldAlert className="w-4 h-4" />
                           Approval Required ({t.pending_approval.risk})
                         </div>
-                        <div className="text-xs text-slate-200">
+                        <div className="text-xs text-ink-1">
                           {t.pending_approval.description}
                         </div>
-                        <pre className="text-[11px] font-mono bg-[#080c12] p-2 rounded border border-[#1e293b] overflow-x-auto text-slate-300">
+                        <pre className="text-[11px] font-mono bg-well p-2 rounded border border-line overflow-x-auto text-ink-2">
                           {JSON.stringify(
                             {
                               tool: t.pending_approval.tool,
@@ -365,14 +365,14 @@ curl -skN ${mcpUrl}/sse`,
                 e.preventDefault();
                 void sendMessage(input);
               }}
-              className="p-3 border-t border-[#1b2432] bg-[#0b1018] flex items-center gap-2"
+              className="p-3 border-t border-line bg-well flex items-center gap-2"
             >
               <input
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask ClusterNAS Agent (e.g., 'Check SMART temps', 'Create dataset tank/models', 'List S3 buckets')..."
-                className="flex-1 bg-[#080b10] border border-[#223044] rounded px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+                className="flex-1 bg-well border border-line-strong rounded px-3 py-2 text-xs text-ink-1 placeholder:text-ink-3 focus:outline-none focus:border-signal"
               />
               <Button type="submit" variant="primary" disabled={sending || !input.trim()}>
                 <Send className="w-3.5 h-3.5 mr-1.5" />
@@ -388,16 +388,16 @@ curl -skN ${mcpUrl}/sse`,
             <PanelHeader
               title="Detected Local Agents"
               subtitle="Installed via ClusterNAS one-file BSD installer"
-              icon={<Cpu className="w-4 h-4 text-emerald-400" />}
+              icon={<Cpu className="w-4 h-4 text-ok-fg" />}
             />
             <div className="p-4 space-y-2">
               {(agentInfo?.installed_agents ?? []).map((a) => (
                 <div
                   key={a.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded bg-[#0a0f17] border border-[#1b2432]"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded bg-well border border-line"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-100 flex items-center gap-2">
+                    <div className="text-xs font-medium text-ink-1 flex items-center gap-2">
                       {a.display_name}
                       {a.installed ? (
                         <Badge tone="emerald">INSTALLED</Badge>
@@ -405,7 +405,7 @@ curl -skN ${mcpUrl}/sse`,
                         <Badge tone="neutral">AVAILABLE</Badge>
                       )}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 truncate mt-0.5">
+                    <div className="text-[11px] font-mono text-ink-3 truncate mt-0.5">
                       {a.installed ? a.version || a.binary : a.install_hint}
                     </div>
                   </div>
@@ -425,7 +425,7 @@ curl -skN ${mcpUrl}/sse`,
             <PanelHeader
               title="MCP Connection Snippets"
               subtitle="Connect agy, Claude Code, Codex, Cursor, or monitoring pipelines"
-              icon={<Terminal className="w-4 h-4 text-cyan-400" />}
+              icon={<Terminal className="w-4 h-4 text-signal" />}
               action={
                 <div className="flex gap-1">
                   {(["agy", "claude", "http"] as const).map((k) => (
@@ -434,8 +434,8 @@ curl -skN ${mcpUrl}/sse`,
                       onClick={() => setSnippetTab(k)}
                       className={`px-2 py-0.5 text-[11px] font-mono rounded ${
                         snippetTab === k
-                          ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
-                          : "text-slate-400 hover:text-slate-200"
+                          ? "bg-signal-soft text-signal border border-signal-border"
+                          : "text-ink-2 hover:text-ink-1"
                       }`}
                     >
                       {k}
@@ -453,18 +453,18 @@ curl -skN ${mcpUrl}/sse`,
             <PanelHeader
               title="Exposed MCP Tools & Resources"
               subtitle="Live JSON-RPC 2.0 capabilities"
-              icon={<Wrench className="w-4 h-4 text-amber-400" />}
+              icon={<Wrench className="w-4 h-4 text-warn-fg" />}
             />
             <div className="p-4 space-y-3 max-h-72 overflow-y-auto">
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-ink-3 mb-1.5">
                   Resources (Subscribable)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {(mcpInfo?.resources ?? []).map((r) => (
                     <span
                       key={r.uri}
-                      className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+                      className="text-[11px] font-mono px-2 py-0.5 rounded bg-ok-bg border border-ok-border text-ok-fg"
                     >
                       {r.uri}
                     </span>
@@ -472,19 +472,19 @@ curl -skN ${mcpUrl}/sse`,
                 </div>
               </div>
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-ink-3 mb-1.5">
                   Tools ({mcpInfo?.tools.length ?? 0})
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {(mcpInfo?.tools ?? []).map((t) => (
                     <div
                       key={t.name}
-                      className="px-2.5 py-1.5 rounded bg-[#0a0f17] border border-[#1b2432]"
+                      className="px-2.5 py-1.5 rounded bg-well border border-line"
                     >
-                      <div className="text-[11px] font-mono text-cyan-300">
+                      <div className="text-[11px] font-mono text-signal">
                         {t.name}
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate">
+                      <div className="text-[10px] text-ink-3 truncate">
                         {t.description}
                       </div>
                     </div>

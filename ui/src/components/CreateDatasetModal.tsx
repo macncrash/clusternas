@@ -67,13 +67,13 @@ export function CreateDatasetModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-3 gap-2">
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Parent Pool
             </label>
             <select
               value={selectedPool}
               onChange={(e) => setPool(e.target.value)}
-              className="w-full bg-[#080b10] border border-[#1b2432] rounded px-2.5 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500/60"
+              className="w-full bg-well border border-line rounded px-2.5 py-2 text-xs font-mono text-ink-1 outline-none focus:border-signal"
             >
               {pools.map((p) => (
                 <option key={p.name} value={p.name}>
@@ -83,7 +83,7 @@ export function CreateDatasetModal({
             </select>
           </div>
           <div className="col-span-2">
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Dataset Name
             </label>
             <input
@@ -92,26 +92,26 @@ export function CreateDatasetModal({
               value={datasetPath}
               onChange={(e) => setDatasetPath(e.target.value)}
               placeholder="e.g. media or ai/models"
-              className="w-full bg-[#080b10] border border-[#1b2432] rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500/60"
+              className="w-full bg-well border border-line rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none focus:border-signal"
             />
           </div>
         </div>
 
         {fullName && (
-          <div className="px-3 py-2 rounded bg-[#080b10] border border-[#1b2432] font-mono text-xs text-cyan-300">
+          <div className="px-3 py-2 rounded bg-well border border-line font-mono text-xs text-signal">
             Target: {fullName}
           </div>
         )}
 
         <div className="grid grid-cols-3 gap-2.5">
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Compression
             </label>
             <select
               value={compression}
               onChange={(e) => setCompression(e.target.value)}
-              className="w-full bg-[#080b10] border border-[#1b2432] rounded px-2.5 py-2 text-xs font-mono text-slate-100 outline-none"
+              className="w-full bg-well border border-line rounded px-2.5 py-2 text-xs font-mono text-ink-1 outline-none"
             >
               <option value="zstd">zstd</option>
               <option value="lz4">lz4</option>
@@ -119,13 +119,13 @@ export function CreateDatasetModal({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Recordsize
             </label>
             <select
               value={recordsize}
               onChange={(e) => setRecordsize(e.target.value)}
-              className="w-full bg-[#080b10] border border-[#1b2432] rounded px-2.5 py-2 text-xs font-mono text-slate-100 outline-none"
+              className="w-full bg-well border border-line rounded px-2.5 py-2 text-xs font-mono text-ink-1 outline-none"
             >
               <option value="128K">128K (general)</option>
               <option value="1M">1M (media / S3)</option>
@@ -134,7 +134,7 @@ export function CreateDatasetModal({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
               Quota (optional)
             </label>
             <input
@@ -142,13 +142,13 @@ export function CreateDatasetModal({
               value={quota}
               onChange={(e) => setQuota(e.target.value)}
               placeholder="e.g. 2T, 500G"
-              className="w-full bg-[#080b10] border border-[#1b2432] rounded px-2.5 py-2 text-xs font-mono text-slate-100 outline-none"
+              className="w-full bg-well border border-line rounded px-2.5 py-2 text-xs font-mono text-ink-1 outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-ink-2 mb-1.5">
             Custom Mountpoint (optional)
           </label>
           <input
@@ -156,29 +156,29 @@ export function CreateDatasetModal({
             value={mountpoint}
             onChange={(e) => setMountpoint(e.target.value)}
             placeholder="Leave blank for default (/<pool>/<dataset>)"
-            className="w-full bg-[#080b10] border border-[#1b2432] rounded px-3 py-2 text-xs font-mono text-slate-100 outline-none"
+            className="w-full bg-well border border-line rounded px-3 py-2 text-xs font-mono text-ink-1 outline-none"
           />
         </div>
 
-        <label className="flex items-start gap-2.5 p-3 rounded bg-[#080b10] border border-[#1b2432] cursor-pointer">
+        <label className="flex items-start gap-2.5 p-3 rounded bg-well border border-line cursor-pointer">
           <input
             type="checkbox"
             checked={encryptWithToken}
             onChange={(e) => setEncryptWithToken(e.target.checked)}
-            className="mt-0.5 accent-cyan-400"
+            className="mt-0.5 accent-signal"
           />
           <div>
-            <div className="text-xs font-medium text-slate-100 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-cyan-400" />
+            <div className="text-xs font-medium text-ink-1 flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-signal" />
               Encrypt with Hardware Token (AES-256-GCM)
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
+            <div className="text-[11px] text-ink-2 mt-0.5">
               Derives a dedicated dataset key sealed in ClusterNAS Key Vault
             </div>
           </div>
         </label>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-[#1b2432]">
+        <div className="flex justify-end gap-2 pt-2 border-t border-line">
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>

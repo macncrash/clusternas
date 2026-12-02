@@ -45,12 +45,12 @@ function DiskBayCard({
   const temp = disk.smart?.temperature_c ?? null;
   const tempTone =
     temp === null
-      ? "text-slate-400"
+      ? "text-ink-2"
       : temp >= 60
-      ? "text-rose-400"
+      ? "text-crit-fg"
       : temp >= 50
-      ? "text-amber-400"
-      : "text-emerald-400";
+      ? "text-warn-fg"
+      : "text-ok-fg";
 
   const roleBadge = () => {
     switch (disk.role) {
@@ -69,14 +69,14 @@ function DiskBayCard({
 
   return (
     <div
-      className={`p-3 rounded bg-[#080b10] border transition-colors flex flex-col justify-between gap-2.5 ${
+      className={`p-3 rounded bg-well border transition-colors flex flex-col justify-between gap-2.5 ${
         !smartPassed
-          ? "border-rose-500/50"
+          ? "border-crit-border"
           : isBoot
-          ? "border-amber-500/35"
+          ? "border-warn-border"
           : disk.role === "pool_member"
-          ? "border-[#1f2e42]"
-          : "border-[#1b2432]"
+          ? "border-line"
+          : "border-line"
       }`}
     >
       {/* Header row */}
@@ -86,10 +86,10 @@ function DiskBayCard({
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 !smartPassed
-                  ? "bg-rose-500 shadow-[0_0_6px_#f43f5e]"
+                  ? "bg-crit-fg shadow-[0_0_6px_#f43f5e]"
                   : disk.smart
-                  ? "bg-emerald-400 shadow-[0_0_6px_#10b981]"
-                  : "bg-slate-500"
+                  ? "bg-ok-fg shadow-[0_0_6px_#10b981]"
+                  : "bg-ink-3"
               }`}
               title={
                 disk.smart
@@ -99,20 +99,20 @@ function DiskBayCard({
                   : "No SMART telemetry"
               }
             />
-            <span className="text-[10px] font-mono uppercase text-slate-500">
+            <span className="text-[10px] font-mono uppercase text-ink-3">
               {bayLabel}
             </span>
-            <span className="font-mono text-xs font-semibold text-slate-100">
+            <span className="font-mono text-xs font-semibold text-ink-1">
               /dev/{disk.device}
             </span>
           </div>
-          <div className="text-[11px] text-slate-400 truncate mt-0.5">
+          <div className="text-[11px] text-ink-2 truncate mt-0.5">
             {disk.descr || disk.smart?.model || "Unknown Drive"}
           </div>
         </div>
 
         <div className="text-right shrink-0">
-          <div className="font-mono text-xs font-semibold text-slate-100 tabular-nums">
+          <div className="font-mono text-xs font-semibold text-ink-1 tabular-nums">
             {formatBytes(disk.mediasize_bytes, 1)}
           </div>
           <div
@@ -125,7 +125,7 @@ function DiskBayCard({
       </div>
 
       {/* Serial & Role */}
-      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-slate-500">
+      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-ink-3">
         <span className="truncate" title={disk.serial}>
           SN: {disk.serial || "—"}
         </span>
@@ -133,7 +133,7 @@ function DiskBayCard({
       </div>
 
       {/* SMART details strip */}
-      <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 border-t border-[#1b2432] pt-2">
+      <div className="flex items-center justify-between text-[10px] font-mono text-ink-3 border-t border-line pt-2">
         <span>
           {disk.smart?.power_on_hours != null
             ? `${disk.smart.power_on_hours.toLocaleString()}h`
@@ -157,12 +157,12 @@ function DiskBayCard({
           onClick={() => onSmartTest(disk.device)}
           className="flex-1"
         >
-          <Activity className="w-3 h-3 text-cyan-400" />
+          <Activity className="w-3 h-3 text-signal" />
           SMART Short
         </Button>
         {isBoot || isToken ? (
           <span
-            className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono text-amber-300/80 bg-amber-500/5 border border-amber-500/20 rounded"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono text-warn-fg bg-warn-bg border border-warn-border rounded"
             title="Wipe disabled on boot/token drives"
           >
             <Shield className="w-3 h-3" />
@@ -195,16 +195,16 @@ function VdevTreeRow({ vdev, depth = 0 }: { vdev: ZfsVdev; depth?: number }) {
     vdev.read_errors > 0 || vdev.write_errors > 0 || vdev.cksum_errors > 0;
   return (
     <>
-      <tr className="hover:bg-[#131a26]/50">
+      <tr className="hover:bg-well/50">
         <td
-          className="py-1.5 pr-3 font-mono text-xs text-slate-200"
+          className="py-1.5 pr-3 font-mono text-xs text-ink-1"
           style={{ paddingLeft: `${12 + depth * 18}px` }}
         >
-          <span className="text-slate-600 mr-1.5">
+          <span className="text-ink-3 mr-1.5">
             {depth > 0 ? "└─" : "▪"}
           </span>
           {vdev.name}{" "}
-          <span className="text-[10px] text-slate-500">({vdev.vdev_type})</span>
+          <span className="text-[10px] text-ink-3">({vdev.vdev_type})</span>
         </td>
         <td className="py-1.5 px-3">
           <Badge tone={healthy ? "emerald" : "rose"} dot>
@@ -213,7 +213,7 @@ function VdevTreeRow({ vdev, depth = 0 }: { vdev: ZfsVdev; depth?: number }) {
         </td>
         <td
           className={`py-1.5 px-3 text-right font-mono text-xs tabular-nums ${
-            hasErrors ? "text-rose-400" : "text-slate-400"
+            hasErrors ? "text-crit-fg" : "text-ink-2"
           }`}
         >
           {vdev.read_errors} / {vdev.write_errors} / {vdev.cksum_errors}
@@ -382,10 +382,10 @@ export function StoragePage({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-slate-100 tracking-tight">
+          <h1 className="text-lg font-semibold text-ink-1 tracking-tight">
             Storage & OpenZFS
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ink-2">
             Physical drive bay topology, SMART diagnostics, ZFS pool
             provisioning, datasets, and snapshots
           </p>
@@ -428,12 +428,12 @@ export function StoragePage({
         <div className="p-4 space-y-5">
           {/* NVMe Slots */}
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2.5 flex items-center justify-between">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-ink-2 mb-2.5 flex items-center justify-between">
               <span>M.2 / PCIe NVMe Slots</span>
-              <span className="text-slate-500">{nvmeDisks.length} populated</span>
+              <span className="text-ink-3">{nvmeDisks.length} populated</span>
             </div>
             {nvmeDisks.length === 0 ? (
-              <div className="p-4 rounded bg-[#080b10] border border-[#1b2432] text-xs text-slate-500">
+              <div className="p-4 rounded bg-well border border-line text-xs text-ink-3">
                 No NVMe drives detected.
               </div>
             ) : (
@@ -454,9 +454,9 @@ export function StoragePage({
 
           {/* 8-Bay SATA Chassis */}
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2.5 flex items-center justify-between">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-ink-2 mb-2.5 flex items-center justify-between">
               <span>8-Bay SATA / SAS Chassis</span>
-              <span className="text-slate-500">{sataDisks.length} / 8 bays populated</span>
+              <span className="text-ink-3">{sataDisks.length} / 8 bays populated</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {Array.from({ length: Math.max(8, sataDisks.length) }).map(
@@ -466,7 +466,7 @@ export function StoragePage({
                     return (
                       <div
                         key={`empty-bay-${idx}`}
-                        className="p-3 rounded bg-[#080b10]/50 border border-dashed border-[#1b2432] flex flex-col items-center justify-center min-h-[136px] text-slate-600 font-mono text-xs"
+                        className="p-3 rounded bg-well/50 border border-dashed border-line flex flex-col items-center justify-center min-h-[136px] text-ink-3 font-mono text-xs"
                       >
                         <span>BAY {idx + 1}</span>
                         <span className="text-[10px] mt-0.5">EMPTY SLOT</span>
@@ -491,7 +491,7 @@ export function StoragePage({
           {/* USB / Other Block Devices */}
           {otherDisks.length > 0 && (
             <div>
-              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-ink-2 mb-2">
                 USB / Removable Media
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -514,10 +514,10 @@ export function StoragePage({
       {/* ZFS Pools & Vdev Health Trees */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-100">
+          <h2 className="text-sm font-semibold text-ink-1">
             ZFS Pools & VDEV Topology
           </h2>
-          <span className="text-xs font-mono text-slate-500">
+          <span className="text-xs font-mono text-ink-3">
             {pools.length} active pool{pools.length === 1 ? "" : "s"}
           </span>
         </div>
@@ -570,7 +570,7 @@ export function StoragePage({
                         disabled={busyPool === pool.name}
                         onClick={() => handleScrub(pool.name)}
                       >
-                        <Wrench className="w-3 h-3 text-cyan-400" />
+                        <Wrench className="w-3 h-3 text-signal" />
                         Scrub
                       </Button>
                       <Button
@@ -596,17 +596,17 @@ export function StoragePage({
 
                 <div className="p-4 space-y-4">
                   {pool.scan_summary && (
-                    <div className="px-3 py-2 rounded bg-[#080b10] border border-[#1b2432] text-xs font-mono text-slate-400">
-                      <span className="text-slate-500 mr-2">SCAN:</span>
+                    <div className="px-3 py-2 rounded bg-well border border-line text-xs font-mono text-ink-2">
+                      <span className="text-ink-3 mr-2">SCAN:</span>
                       {pool.scan_summary}
                     </div>
                   )}
 
                   {/* VDEV Tree */}
-                  <div className="overflow-x-auto rounded border border-[#1b2432] bg-[#080b10]">
+                  <div className="overflow-x-auto rounded border border-line bg-well">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-[#1b2432] text-[10px] font-mono uppercase text-slate-500">
+                        <tr className="border-b border-line text-[10px] font-mono uppercase text-ink-3">
                           <th className="py-2 px-3">VDEV / Device</th>
                           <th className="py-2 px-3">State</th>
                           <th className="py-2 px-3 text-right">
@@ -614,7 +614,7 @@ export function StoragePage({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#1b2432]/50">
+                      <tbody className="divide-y divide-line/50">
                         {pool.vdevs.map((vdev, idx) => (
                           <VdevTreeRow
                             key={`${vdev.name}-${idx}`}
@@ -659,7 +659,7 @@ export function StoragePage({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#1b2432] text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-line text-[10px] font-mono uppercase tracking-wider text-ink-3">
                   <th className="py-2.5 px-4">Dataset</th>
                   <th className="py-2.5 px-3">Mountpoint</th>
                   <th className="py-2.5 px-3">Encryption / Key</th>
@@ -668,7 +668,7 @@ export function StoragePage({
                   <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1b2432]/70 text-xs font-mono">
+              <tbody className="divide-y divide-line/70 text-xs font-mono">
                 {allDatasets.map((ds) => {
                   const isEncrypted =
                     ds.encryption && ds.encryption !== "off";
@@ -676,11 +676,11 @@ export function StoragePage({
                     isEncrypted && ds.key_status === "unavailable";
                   const isRootDataset = !ds.name.includes("/");
                   return (
-                    <tr key={ds.name} className="hover:bg-[#131a26]/50">
-                      <td className="py-2.5 px-4 font-semibold text-slate-100">
+                    <tr key={ds.name} className="hover:bg-well/50">
+                      <td className="py-2.5 px-4 font-semibold text-ink-1">
                         {ds.name}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-300">
+                      <td className="py-2.5 px-3 text-ink-2">
                         <span>{ds.mountpoint}</span>
                         {!ds.mounted && (
                           <Badge tone="neutral" className="ml-2">
@@ -702,12 +702,12 @@ export function StoragePage({
                           <Badge tone="neutral">plaintext</Badge>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-400">
+                      <td className="py-2.5 px-3 text-ink-2">
                         {ds.compression} · {ds.quota || "none"}
                       </td>
-                      <td className="py-2.5 px-3 text-right text-slate-200 tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right text-ink-1 tabular-nums whitespace-nowrap">
                         {formatBytes(ds.used_bytes, 1)} /{" "}
-                        <span className="text-slate-400">
+                        <span className="text-ink-2">
                           {formatBytes(ds.avail_bytes, 1)}
                         </span>
                       </td>
@@ -766,12 +766,12 @@ export function StoragePage({
         {allDatasets.length > 0 && (
           <form
             onSubmit={handleCreateSnapshot}
-            className="p-4 border-b border-[#1b2432] bg-[#0b0f17]/60 flex flex-wrap items-center gap-2.5"
+            className="p-4 border-b border-line bg-well/60 flex flex-wrap items-center gap-2.5"
           >
             <select
               value={effectiveSnapDataset}
               onChange={(e) => setSnapDataset(e.target.value)}
-              className="bg-[#080b10] border border-[#1b2432] rounded px-3 py-1.5 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500/60"
+              className="bg-well border border-line rounded px-3 py-1.5 text-xs font-mono text-ink-1 outline-none focus:border-signal"
             >
               {allDatasets.map((ds) => (
                 <option key={ds.name} value={ds.name}>
@@ -779,14 +779,14 @@ export function StoragePage({
                 </option>
               ))}
             </select>
-            <span className="font-mono text-slate-500">@</span>
+            <span className="font-mono text-ink-3">@</span>
             <input
               type="text"
               required
               value={snapName}
               onChange={(e) => setSnapName(e.target.value)}
               placeholder="pre-upgrade-2026"
-              className="flex-1 min-w-[180px] bg-[#080b10] border border-[#1b2432] rounded px-3 py-1.5 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500/60"
+              className="flex-1 min-w-[180px] bg-well border border-line rounded px-3 py-1.5 text-xs font-mono text-ink-1 outline-none focus:border-signal"
             />
             <Button
               type="submit"
@@ -809,7 +809,7 @@ export function StoragePage({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#1b2432] text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-line text-[10px] font-mono uppercase tracking-wider text-ink-3">
                   <th className="py-2.5 px-4">Snapshot</th>
                   <th className="py-2.5 px-3">Created</th>
                   <th className="py-2.5 px-3 text-right">Used</th>
@@ -817,20 +817,20 @@ export function StoragePage({
                   <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1b2432]/70 text-xs font-mono">
+              <tbody className="divide-y divide-line/70 text-xs font-mono">
                 {snapshots.map((snap) => (
-                  <tr key={snap.full_name} className="hover:bg-[#131a26]/50">
-                    <td className="py-2.5 px-4 font-semibold text-slate-100">
-                      <span className="text-slate-400">{snap.dataset}@</span>
-                      <span className="text-cyan-300">{snap.snap_name}</span>
+                  <tr key={snap.full_name} className="hover:bg-well/50">
+                    <td className="py-2.5 px-4 font-semibold text-ink-1">
+                      <span className="text-ink-2">{snap.dataset}@</span>
+                      <span className="text-signal">{snap.snap_name}</span>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-400">
+                    <td className="py-2.5 px-3 text-ink-2">
                       {snap.creation}
                     </td>
-                    <td className="py-2.5 px-3 text-right text-slate-300 tabular-nums">
+                    <td className="py-2.5 px-3 text-right text-ink-2 tabular-nums">
                       {formatBytes(snap.used_bytes, 1)}
                     </td>
-                    <td className="py-2.5 px-3 text-right text-slate-300 tabular-nums">
+                    <td className="py-2.5 px-3 text-right text-ink-2 tabular-nums">
                       {formatBytes(snap.refer_bytes, 1)}
                     </td>
                     <td className="py-2.5 px-4 text-right">
@@ -848,7 +848,7 @@ export function StoragePage({
                             }
                           }}
                         >
-                          <RotateCcw className="w-3 h-3 text-amber-400" />
+                          <RotateCcw className="w-3 h-3 text-warn-fg" />
                           Rollback
                         </Button>
                         <Button
