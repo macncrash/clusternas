@@ -1,0 +1,55 @@
+#!/bin/sh
+#
+# PROVIDE: clusternas_rustfs
+# REQUIRE: NETWORKING zfs clusternas_unlock
+# KEYWORD: shutdown
+#
+# Managed by ClusterNAS — S3-compatible object storage powered by RustFS.
+# Add to /etc/rc.conf:
+# clusternas_rustfs_enable="YES"
+
+. /etc/rc.subr
+
+name="clusternas_rustfs"
+rcvar="clusternas_rustfs_enable"
+
+load_rc_config $name
+
+: ${clusternas_rustfs_enable:="NO"}
+: ${clusternas_rustfs_envfile:="/usr/local/etc/clusternas/rustfs.env"}
+: ${clusternas_rustfs_logfile:="/var/log/clusternas-rustfs.log"}
+
+pidfile="/var/run/${name}.pid"
+procname="/usr/local/bin/rustfs"
+command="/usr/sbin/daemon"
+
+start_precmd="clusternas_rustfs_precmd"
+
+clusternas_rustfs_precmd()
+{
+    if [ ! -f "${clusternas_rustfs_envfile}" ]; then
+        echo "ClusterNAS RustFS env file not found: ${clusternas_rustfs_envfile}" >&2
+        return 1
+    fi
+    set -a
+    . "${clusternas_rustfs_envfile}"
+    set +a
+
+    : ${RUSTFS_VOLUMES:="/tank/s3"}
+    : ${RUSTFS_ADDRESS:="0.0.0.0:9000"}
+    : ${RUSTFS_CONSOLE_ADDRESS:="0.0.0.0:9001"}
+    : ${RUSTFS_CONSOLE_ENABLE:="true"}
+
+    if [ ! -d "${RUSTFS_VOLUMES}" ]; then
+        mkdir -p "${RUSTFS_VOLUMES}" || return 1
+    fi
+    export RUSTFS_VOLUMES RUSTFS_ADDRESS RUSTFS_CONSOLE_ADDRESS RUSTFS_CONSOLE_ENABLE
+    export RUSTFS_ACCESS_KEY RUSTFS_SECRET_KEY
+
+    touch "${clusternas_rustfs_logfile}"
+    chmod 0640 "${clusternas_rustfs_logfile}"
+
+    command_args="-f -p ${pidfile} -t clusternas_rustfs -o ${clusternas_rustfs_logfile} ${procname} server"
+}
+
+run_rc_command "$1"

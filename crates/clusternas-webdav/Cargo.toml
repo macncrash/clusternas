@@ -1,0 +1,26 @@
+[package]
+name = "clusternas-webdav"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clusternas-core = { path = "../clusternas-core" }
+anyhow.workspace = true
+axum.workspace = true
+bytes.workspace = true
+dav-server.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+base64.workspace = true
+sha2.workspace = true
+hex.workspace = true
+argon2.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+uuid.workspace = true

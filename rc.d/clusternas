@@ -1,0 +1,39 @@
+#!/bin/sh
+#
+# PROVIDE: clusternas
+# REQUIRE: NETWORKING zfs clusternas_unlock
+# KEYWORD: shutdown
+#
+# Add the following lines to /etc/rc.conf to enable clusternas:
+# clusternas_enable="YES"
+# clusternas_config="/usr/local/etc/clusternas/config.toml"
+
+. /etc/rc.subr
+
+export PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+name="clusternas"
+rcvar="clusternas_enable"
+
+load_rc_config $name
+
+: ${clusternas_enable:="NO"}
+: ${clusternas_config:="/usr/local/etc/clusternas/config.toml"}
+: ${clusternas_logfile:="/var/log/clusternas.log"}
+
+pidfile="/var/run/${name}.pid"
+procname="/usr/local/bin/clusternas-server"
+command="/usr/sbin/daemon"
+command_args="-f -p ${pidfile} -t clusternas -o ${clusternas_logfile} ${procname} --config ${clusternas_config}"
+
+start_precmd="clusternas_precmd"
+
+clusternas_precmd()
+{
+    install -d -m 0750 /usr/local/etc/clusternas
+    install -d -m 0750 /var/db/clusternas
+    touch "${clusternas_logfile}"
+    chmod 0640 "${clusternas_logfile}"
+}
+
+run_rc_command "$1"

@@ -1,0 +1,42 @@
+# Build artifacts
+/target
+**/target
+ui/node_modules
+ui/dist
+ui/.vite
+
+# Secrets, certificates, keys, and machine-specific runtime state
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*.eli
+*.cnas.enc
+.env
+.env.*
+secrets/
+keys/
+certs/
+tls/
+clusternas.local.toml
+config.local.toml
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# OS / Editor
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Video renders (keep repo clean; distribute via GitHub Releases)
+video/output/
+video/renders/
+*.mp4
+*.mov
+*.mkv
+*.blend1

@@ -1,0 +1,37 @@
+[package]
+name = "clusternas-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clusternas-core = { path = "../clusternas-core" }
+clusternas-sys = { path = "../clusternas-sys" }
+clusternas-keyvault = { path = "../clusternas-keyvault" }
+clusternas-webdav = { path = "../clusternas-webdav" }
+clusternas-mcp = { path = "../clusternas-mcp" }
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+axum-server.workspace = true
+base64.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+clap.workspace = true
+futures.workspace = true
+hex.workspace = true
+http.workspace = true
+mime_guess.workspace = true
+rand.workspace = true
+rcgen.workspace = true
+rust-embed.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
