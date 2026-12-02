@@ -27,8 +27,15 @@ interface ToastItem {
   detail?: string;
 }
 
+const VALID_TABS: NavTab[] = ["overview", "storage", "sharing", "keyvault", "agent", "system"];
+
+function initialTabFromUrl(): NavTab {
+  const q = new URLSearchParams(window.location.search).get("tab") as NavTab | null;
+  return q && VALID_TABS.includes(q) ? q : "overview";
+}
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const [activeTab, setActiveTab] = useState<NavTab>(initialTabFromUrl);
   const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
   const [disks, setDisks] = useState<DiskInfo[]>([]);
   const [pools, setPools] = useState<ZfsPool[]>([]);
