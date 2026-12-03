@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
   Alert,
+  AuthStatus,
   CreateDatasetRequest,
   CreatePoolRequest,
   DiskInfo,
@@ -13,11 +14,13 @@ import type {
 } from "./types/api";
 import { api, subscribeEvents } from "./lib/api";
 import { Layout } from "./components/Layout";
+import { LoginGate } from "./components/LoginGate";
 import { OverviewPage } from "./pages/OverviewPage";
 import { StoragePage } from "./pages/StoragePage";
 import { SharingPage } from "./pages/SharingPage";
 import { KeyVaultPage } from "./pages/KeyVaultPage";
 import { AgentMcpPage } from "./pages/AgentMcpPage";
+import { AccessPage } from "./pages/AccessPage";
 import { SystemBackupsPage } from "./pages/SystemBackupsPage";
 
 interface ToastItem {
@@ -27,7 +30,7 @@ interface ToastItem {
   detail?: string;
 }
 
-const VALID_TABS: NavTab[] = ["overview", "storage", "sharing", "keyvault", "agent", "system"];
+const VALID_TABS: NavTab[] = ["overview", "storage", "sharing", "keyvault", "agent", "access", "system"];
 
 function initialTabFromUrl(): NavTab {
   const q = new URLSearchParams(window.location.search).get("tab") as NavTab | null;
@@ -35,6 +38,8 @@ function initialTabFromUrl(): NavTab {
 }
 
 export function App() {
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<NavTab>(initialTabFromUrl);
   const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
   const [disks, setDisks] = useState<DiskInfo[]>([]);
@@ -86,7 +91,25 @@ export function App() {
     }
   }, []);
 
+  const checkAuth = useCallback(async () => {
+    try {
+      const st = await api.getAuthStatus();
+      setAuthStatus(st);
+    } catch {
+      setAuthStatus(null);
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
+    void checkAuth();
+  }, [checkAuth]);
+
+  const isAuthed = Boolean(authStatus && (!authStatus.auth_enabled || authStatus.authenticated));
+
+  useEffect(() => {
+    if (!isAuthed) return;
     void refreshAll();
     const unsub = subscribeEvents({
       onTelemetry: (t) => setTelemetry(t),
@@ -105,7 +128,15 @@ export function App() {
       unsub();
       window.clearInterval(timer);
     };
-  }, [refreshAll]);
+  }, [refreshAll, isAuthed]);
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } finally {
+      await checkAuth();
+    }
+  };
 
   const handleDisableLegacy = async () => {
     try {
@@ -253,6 +284,25 @@ export function App() {
     }
   };
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-canvas text-ink-2 flex items-center justify-center font-mono text-xs">
+        Connecting to ClusterNAS...
+      </div>
+    );
+  }
+
+  if (authStatus && authStatus.auth_enabled && !authStatus.authenticated) {
+    return (
+      <LoginGate
+        status={authStatus}
+        onAuthenticated={async () => {
+          await checkAuth();
+        }}
+      />
+    );
+  }
+
   return (
     <Layout
       activeTab={activeTab}
@@ -264,6 +314,8 @@ export function App() {
       sseConnected={sseConnected}
       refreshing={refreshing}
       onRefresh={() => void refreshAll()}
+      currentUser={authStatus?.user ?? null}
+      onLogout={() => void handleLogout()}
     >
       {activeTab === "overview" && (
         <OverviewPage
@@ -318,6 +370,12 @@ export function App() {
           hostname={telemetry?.hostname || window.location.hostname}
           onNotify={notify}
           onRefreshGlobal={refreshAll}
+        />
+      )}
+      {activeTab === "access" && (
+        <AccessPage
+          currentUser={authStatus?.user ?? null}
+          onNotify={notify}
         />
       )}
       {activeTab === "system" && (

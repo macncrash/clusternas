@@ -1,3 +1,4 @@
+use crate::auth::SessionStore;
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use clusternas_core::{
@@ -25,6 +26,7 @@ pub struct AppState {
     pub telemetry_tx: broadcast::Sender<SystemTelemetry>,
     pub pending_actions: Arc<RwLock<HashMap<String, PendingAgentAction>>>,
     pub mcp_server: Arc<RwLock<Option<Arc<McpServer>>>>,
+    pub sessions: SessionStore,
 }
 
 impl AppState {
@@ -46,6 +48,7 @@ impl AppState {
             telemetry_tx,
             pending_actions: Arc::new(RwLock::new(HashMap::new())),
             mcp_server: Arc::new(RwLock::new(None)),
+            sessions: SessionStore::new(),
         }
     }
 

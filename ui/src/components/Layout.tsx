@@ -7,6 +7,7 @@ import {
   HardDrive,
   KeyRound,
   Lock,
+  LogOut,
   Radio,
   RefreshCw,
   Server,
@@ -14,9 +15,11 @@ import {
   Share2,
   ShieldCheck,
   Unlock,
+  Users,
 } from "lucide-react";
 import type {
   Alert,
+  AuthUser,
   HardwareTokenStatus,
   NavTab,
   ProtocolStatus,
@@ -31,6 +34,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
   { id: "sharing", label: "Sharing", icon: Share2 },
   { id: "keyvault", label: "Key Vault", icon: KeyRound },
   { id: "agent", label: "Agent & MCP", icon: Bot },
+  { id: "access", label: "Users & Access", icon: Users },
   { id: "system", label: "System & Backups", icon: Settings },
 ];
 
@@ -46,6 +50,8 @@ export function Layout({
   sseConnected,
   refreshing,
   onRefresh,
+  currentUser,
+  onLogout,
   children,
 }: {
   activeTab: NavTab;
@@ -57,6 +63,8 @@ export function Layout({
   sseConnected: boolean;
   refreshing: boolean;
   onRefresh: () => void;
+  currentUser: AuthUser | null;
+  onLogout: () => void;
   children: React.ReactNode;
 }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -275,6 +283,29 @@ export function Layout({
                 className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-signal" : ""}`}
               />
             </button>
+
+            {currentUser && (
+              <div className="flex items-center gap-1.5 pl-2 border-l border-line">
+                <Badge
+                  tone={
+                    currentUser.role === "admin"
+                      ? "cyan"
+                      : currentUser.role === "read_write"
+                      ? "amber"
+                      : "neutral"
+                  }
+                >
+                  {currentUser.username} · {currentUser.role.replace("_", "/")}
+                </Badge>
+                <button
+                  onClick={onLogout}
+                  className="p-1.5 rounded bg-well hover:bg-crit-bg border border-line hover:border-crit-border text-ink-2 hover:text-crit-fg transition-colors"
+                  title="Sign out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </header>
 

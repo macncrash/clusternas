@@ -1,27 +1,35 @@
 use crate::agent::handle_agent_chat;
+use crate::auth::{
+    auth_and_rbac_middleware, authenticate_credentials, clear_session_cookie,
+    ensure_at_least_one_admin, extract_cookie, list_freebsd_local_users, make_session_cookie,
+    public_users, validate_username, AuthContext, PeerIp, SESSION_COOKIE_NAME,
+};
 use crate::state::{require_non_empty, AppState};
 use axum::{
-    extract::{Path, State},
-    http::StatusCode,
+    extract::{Extension, Path, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    middleware,
     response::{
         sse::{Event, KeepAlive, Sse},
         IntoResponse, Response,
     },
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use clusternas_core::{
-    AgentChatRequest, AgentInfo, BackupBundle, BackupFormat, CreateDatasetRequest,
-    CreatePoolRequest, WebDavShare,
-};
+use chrono::Utc;
 use clusternas_core::config::WebDavUser;
+use clusternas_core::{
+    validate_cidr, AgentChatRequest, AgentInfo, AuthSource, BackupBundle, BackupFormat,
+    CreateDatasetRequest, CreatePoolRequest, UserAccount, UserRole, WebDavShare,
+};
 use clusternas_mcp::McpDataProvider;
 use clusternas_webdav::hash_password;
 use futures::stream::{self, Stream};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::convert::Infallible;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -69,6 +77,20 @@ impl IntoResponse for ApiError {
 
 pub fn api_router(state: Arc<AppState>) -> Router {
     Router::new()
+        // Authentication & Session
+        .route("/api/auth/status", get(auth_status))
+        .route("/api/auth/setup", post(auth_setup))
+        .route("/api/auth/login", post(auth_login))
+        .route("/api/auth/logout", post(auth_logout))
+        // RBAC Account Management & IP Whitelists (Admin-only)
+        .route("/api/access/config", get(get_access_config))
+        .route("/api/access/settings", put(update_access_settings))
+        .route("/api/access/users", post(create_access_user))
+        .route(
+            "/api/access/users/{username}",
+            put(update_access_user).delete(delete_access_user),
+        )
+        .route("/api/access/sessions/revoke-all", post(revoke_all_sessions))
         // Telemetry & Disks
         .route("/api/telemetry", get(get_telemetry))
         .route("/api/disks", get(get_disks))
@@ -122,6 +144,10 @@ pub fn api_router(state: Arc<AppState>) -> Router {
         .route("/api/config/restore", post(restore_config))
         // Real-time SSE events
         .route("/api/events", get(events_sse))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth_and_rbac_middleware,
+        ))
         .with_state(state)
 }
 
@@ -665,9 +691,11 @@ async fn select_agent(
 
 async fn agent_chat(
     State(s): State<Arc<AppState>>,
+    ctx: Option<Extension<AuthContext>>,
     Json(req): Json<AgentChatRequest>,
 ) -> ApiResult<Value> {
-    let resp = handle_agent_chat(&s, req).await?;
+    let role = ctx.map(|Extension(c)| c.role).unwrap_or(UserRole::Admin);
+    let resp = handle_agent_chat(&s, req, role).await?;
     Ok(Json(serde_json::to_value(resp)?))
 }
 
@@ -791,6 +819,9 @@ async fn restore_config(
         if merged.webdav.users.iter().any(|u| u.password_hash == "<REDACTED>") {
             merged.webdav.users = current.webdav.users;
         }
+        if merged.access.users.iter().any(|u| u.password_hash == "<REDACTED>") {
+            merged.access.users = current.access.users;
+        }
         *s.config.write().await = merged;
         s.save_config().await?;
     }
@@ -831,4 +862,384 @@ async fn events_sse(
             .interval(Duration::from_secs(15))
             .text("keepalive"),
     )
+}
+
+// ---------------------------------------------------------------------------
+// Authentication, RBAC User Management & IP Whitelist Endpoints
+// ---------------------------------------------------------------------------
+
+async fn auth_status(
+    State(s): State<Arc<AppState>>,
+    peer: Option<Extension<PeerIp>>,
+    ctx: Option<Extension<AuthContext>>,
+) -> ApiResult<Value> {
+    let cfg = s.config.read().await;
+    let client_ip = peer
+        .map(|Extension(PeerIp(ip))| ip)
+        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
+        .to_string();
+    let needs_setup = cfg.access.users.is_empty() && !cfg.access.allow_bsd_system_auth;
+    let user = ctx.map(|Extension(c)| {
+        json!({
+            "username": c.username,
+            "role": c.role,
+            "source": c.source,
+            "client_ip": c.client_ip.to_string(),
+        })
+    });
+    Ok(Json(json!({
+        "auth_enabled": cfg.access.auth_enabled,
+        "needs_setup": needs_setup,
+        "has_local_users": !cfg.access.users.is_empty(),
+        "allow_bsd_system_auth": cfg.access.allow_bsd_system_auth,
+        "bsd_wheel_is_admin": cfg.access.bsd_wheel_is_admin,
+        "authenticated": !cfg.access.auth_enabled || user.is_some(),
+        "user": user,
+        "client_ip": client_ip,
+    })))
+}
+
+#[derive(Deserialize)]
+struct AuthSetupReq {
+    username: String,
+    password: String,
+}
+
+async fn auth_setup(
+    State(s): State<Arc<AppState>>,
+    peer: Option<Extension<PeerIp>>,
+    Json(req): Json<AuthSetupReq>,
+) -> Result<Response, ApiError> {
+    let username = validate_username(&req.username).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    if req.password.len() < 8 {
+        return Err(ApiError::bad_request(
+            "Admin password must be at least 8 characters",
+        ));
+    }
+    let ttl_hours = {
+        let mut cfg = s.config.write().await;
+        if !cfg.access.users.is_empty() {
+            return Err(ApiError::bad_request(
+                "Initial admin setup already completed; sign in instead",
+            ));
+        }
+        let password_hash = hash_password(&req.password)?;
+        cfg.access.users.push(UserAccount {
+            username: username.clone(),
+            role: UserRole::Admin,
+            source: AuthSource::LocalVault,
+            password_hash,
+            enabled: true,
+            created_at: Utc::now(),
+            last_login: Some(Utc::now()),
+        });
+        cfg.access.session_ttl_hours
+    };
+    s.save_config().await?;
+
+    let ip = peer
+        .map(|Extension(PeerIp(ip))| ip)
+        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    let (token, sess) = s
+        .sessions
+        .create(username, UserRole::Admin, AuthSource::LocalVault, ip, ttl_hours)
+        .await;
+    let mut resp = Json(json!({ "ok": true, "session": sess, "token": token })).into_response();
+    let cookie = make_session_cookie(&token, ttl_hours, false);
+    if let Ok(val) = HeaderValue::from_str(&cookie) {
+        resp.headers_mut().insert(header::SET_COOKIE, val);
+    }
+    Ok(resp)
+}
+
+#[derive(Deserialize)]
+struct AuthLoginReq {
+    username: String,
+    password: String,
+}
+
+async fn auth_login(
+    State(s): State<Arc<AppState>>,
+    peer: Option<Extension<PeerIp>>,
+    Json(req): Json<AuthLoginReq>,
+) -> Result<Response, ApiError> {
+    let (role, source) = authenticate_credentials(&s, &req.username, &req.password)
+        .await
+        .map_err(|e| ApiError {
+            status: StatusCode::UNAUTHORIZED,
+            message: e.to_string(),
+        })?;
+
+    let ttl_hours = {
+        let mut cfg = s.config.write().await;
+        if let Some(u) = cfg.access.users.iter_mut().find(|u| u.username == req.username.trim()) {
+            u.last_login = Some(Utc::now());
+        }
+        cfg.access.session_ttl_hours
+    };
+    let _ = s.save_config().await;
+
+    let ip = peer
+        .map(|Extension(PeerIp(ip))| ip)
+        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    let (token, sess) = s
+        .sessions
+        .create(req.username.trim().to_string(), role, source, ip, ttl_hours)
+        .await;
+
+    let mut resp = Json(json!({
+        "ok": true,
+        "session": sess,
+        "token": token,
+    }))
+    .into_response();
+    let cookie = make_session_cookie(&token, ttl_hours, false);
+    if let Ok(val) = HeaderValue::from_str(&cookie) {
+        resp.headers_mut().insert(header::SET_COOKIE, val);
+    }
+    Ok(resp)
+}
+
+async fn auth_logout(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    if let Some(tok) = extract_cookie(&headers, SESSION_COOKIE_NAME) {
+        s.sessions.remove(&tok).await;
+    }
+    let mut resp = Json(json!({ "ok": true })).into_response();
+    if let Ok(val) = HeaderValue::from_str(&clear_session_cookie()) {
+        resp.headers_mut().insert(header::SET_COOKIE, val);
+    }
+    Ok(resp)
+}
+
+async fn get_access_config(
+    State(s): State<Arc<AppState>>,
+    peer: Option<Extension<PeerIp>>,
+) -> ApiResult<Value> {
+    let cfg = s.config.read().await;
+    let sessions = s.sessions.list_active().await;
+    let bsd_users = list_freebsd_local_users();
+    let client_ip = peer
+        .map(|Extension(PeerIp(ip))| ip)
+        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
+        .to_string();
+    Ok(Json(json!({
+        "auth_enabled": cfg.access.auth_enabled,
+        "allow_bsd_system_auth": cfg.access.allow_bsd_system_auth,
+        "bsd_wheel_is_admin": cfg.access.bsd_wheel_is_admin,
+        "session_ttl_hours": cfg.access.session_ttl_hours,
+        "mcp_ip_whitelist_enabled": cfg.access.mcp_ip_whitelist_enabled,
+        "mcp_require_token": cfg.access.mcp_require_token,
+        "mcp_allowed_cidrs": cfg.access.mcp_allowed_cidrs,
+        "web_ip_whitelist_enabled": cfg.access.web_ip_whitelist_enabled,
+        "web_allowed_cidrs": cfg.access.web_allowed_cidrs,
+        "users": public_users(&cfg.access.users),
+        "active_sessions": sessions,
+        "local_bsd_users": bsd_users,
+        "client_ip": client_ip,
+    })))
+}
+
+#[derive(Deserialize)]
+struct UpdateAccessSettingsReq {
+    auth_enabled: bool,
+    allow_bsd_system_auth: bool,
+    bsd_wheel_is_admin: bool,
+    session_ttl_hours: u64,
+    mcp_ip_whitelist_enabled: bool,
+    mcp_require_token: bool,
+    mcp_allowed_cidrs: Vec<String>,
+    web_ip_whitelist_enabled: bool,
+    web_allowed_cidrs: Vec<String>,
+}
+
+async fn update_access_settings(
+    State(s): State<Arc<AppState>>,
+    Json(req): Json<UpdateAccessSettingsReq>,
+) -> ApiResult<Value> {
+    let mut validated_mcp = Vec::new();
+    for c in &req.mcp_allowed_cidrs {
+        if !c.trim().is_empty() {
+            validated_mcp.push(
+                validate_cidr(c).map_err(|e| ApiError::bad_request(e.to_string()))?,
+            );
+        }
+    }
+    let mut validated_web = Vec::new();
+    for c in &req.web_allowed_cidrs {
+        if !c.trim().is_empty() {
+            validated_web.push(
+                validate_cidr(c).map_err(|e| ApiError::bad_request(e.to_string()))?,
+            );
+        }
+    }
+
+    {
+        let mut cfg = s.config.write().await;
+        if req.auth_enabled {
+            ensure_at_least_one_admin(
+                &cfg.access.users,
+                req.allow_bsd_system_auth && req.bsd_wheel_is_admin,
+            )
+            .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        }
+        cfg.access.auth_enabled = req.auth_enabled;
+        cfg.access.allow_bsd_system_auth = req.allow_bsd_system_auth;
+        cfg.access.bsd_wheel_is_admin = req.bsd_wheel_is_admin;
+        cfg.access.session_ttl_hours = req.session_ttl_hours.clamp(1, 720);
+        cfg.access.mcp_ip_whitelist_enabled = req.mcp_ip_whitelist_enabled;
+        cfg.access.mcp_require_token = req.mcp_require_token;
+        cfg.access.mcp_allowed_cidrs = validated_mcp;
+        cfg.access.web_ip_whitelist_enabled = req.web_ip_whitelist_enabled;
+        cfg.access.web_allowed_cidrs = validated_web;
+    }
+    s.save_config().await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct CreateAccessUserReq {
+    username: String,
+    role: UserRole,
+    source: AuthSource,
+    password: Option<String>,
+    enabled: Option<bool>,
+}
+
+async fn create_access_user(
+    State(s): State<Arc<AppState>>,
+    Json(req): Json<CreateAccessUserReq>,
+) -> ApiResult<Value> {
+    let username =
+        validate_username(&req.username).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    let password_hash = match req.source {
+        AuthSource::LocalVault => {
+            let pw = req.password.as_deref().unwrap_or("");
+            if pw.len() < 8 {
+                return Err(ApiError::bad_request(
+                    "Password must be at least 8 characters for Local Vault accounts",
+                ));
+            }
+            hash_password(pw)?
+        }
+        AuthSource::SystemBsd => String::new(),
+    };
+
+    let acct = UserAccount {
+        username: username.clone(),
+        role: req.role,
+        source: req.source,
+        password_hash,
+        enabled: req.enabled.unwrap_or(true),
+        created_at: Utc::now(),
+        last_login: None,
+    };
+
+    {
+        let mut cfg = s.config.write().await;
+        if cfg.access.users.iter().any(|u| u.username == username) {
+            return Err(ApiError::bad_request(format!(
+                "Account '{username}' already exists"
+            )));
+        }
+        cfg.access.users.push(acct.clone());
+    }
+    s.save_config().await?;
+    Ok(Json(serde_json::to_value(
+        clusternas_core::PublicUserAccount::from(&acct),
+    )?))
+}
+
+#[derive(Deserialize)]
+struct UpdateAccessUserReq {
+    role: Option<UserRole>,
+    enabled: Option<bool>,
+    password: Option<String>,
+}
+
+async fn update_access_user(
+    State(s): State<Arc<AppState>>,
+    Path(username): Path<String>,
+    Json(req): Json<UpdateAccessUserReq>,
+) -> ApiResult<Value> {
+    let updated = {
+        let mut cfg = s.config.write().await;
+        let allow_wheel = cfg.access.allow_bsd_system_auth && cfg.access.bsd_wheel_is_admin;
+        let mut clone_users = cfg.access.users.clone();
+        let Some(target) = clone_users.iter_mut().find(|u| u.username == username) else {
+            return Err(ApiError::bad_request(format!(
+                "Account '{username}' not found"
+            )));
+        };
+        if let Some(role) = req.role {
+            target.role = role;
+        }
+        if let Some(enabled) = req.enabled {
+            target.enabled = enabled;
+        }
+        if let Some(pw) = req.password.as_deref() {
+            if !pw.is_empty() {
+                if target.source != AuthSource::LocalVault {
+                    return Err(ApiError::bad_request(
+                        "Cannot set ClusterNAS password on a FreeBSD local system account (change it with `passwd` on the host)",
+                    ));
+                }
+                if pw.len() < 8 {
+                    return Err(ApiError::bad_request(
+                        "New password must be at least 8 characters",
+                    ));
+                }
+                target.password_hash = hash_password(pw)?;
+            }
+        }
+        let out = clusternas_core::PublicUserAccount::from(&*target);
+        ensure_at_least_one_admin(&clone_users, allow_wheel)
+            .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        cfg.access.users = clone_users;
+        out
+    };
+    s.save_config().await?;
+    Ok(Json(serde_json::to_value(updated)?))
+}
+
+async fn delete_access_user(
+    State(s): State<Arc<AppState>>,
+    Path(username): Path<String>,
+    ctx: Option<Extension<AuthContext>>,
+) -> ApiResult<Value> {
+    if let Some(Extension(c)) = ctx {
+        if c.username == username {
+            return Err(ApiError::bad_request(
+                "Cannot delete your own active account while signed in",
+            ));
+        }
+    }
+    {
+        let mut cfg = s.config.write().await;
+        let allow_wheel = cfg.access.allow_bsd_system_auth && cfg.access.bsd_wheel_is_admin;
+        let mut next_users = cfg.access.users.clone();
+        let before = next_users.len();
+        next_users.retain(|u| u.username != username);
+        if next_users.len() == before {
+            return Err(ApiError::bad_request(format!(
+                "Account '{username}' not found"
+            )));
+        }
+        ensure_at_least_one_admin(&next_users, allow_wheel)
+            .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        cfg.access.users = next_users;
+    }
+    s.save_config().await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn revoke_all_sessions(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let keep = extract_cookie(&headers, SESSION_COOKIE_NAME);
+    let revoked = s.sessions.revoke_all_except(keep.as_deref()).await;
+    Ok(Json(json!({ "ok": true, "revoked": revoked })))
 }

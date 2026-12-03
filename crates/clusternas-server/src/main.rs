@@ -1,10 +1,13 @@
 mod agent;
 mod api;
+mod auth;
 mod state;
 
 use anyhow::{Context, Result};
+use auth::mcp_security_middleware;
 use axum::{
     http::{header, StatusCode, Uri},
+    middleware,
     response::{IntoResponse, Response},
     Router,
 };
@@ -141,9 +144,14 @@ async fn main() -> Result<()> {
         .allow_methods(Any)
         .allow_headers(Any);
 
+    let protected_mcp = mcp_router(mcp).layer(middleware::from_fn_with_state(
+        state.clone(),
+        mcp_security_middleware,
+    ));
+
     let app = Router::new()
         .merge(api::api_router(state.clone()))
-        .merge(mcp_router(mcp))
+        .merge(protected_mcp)
         .fallback(serve_embedded_ui)
         .layer(cors)
         .layer(TraceLayer::new_for_http());
@@ -161,7 +169,11 @@ async fn main() -> Result<()> {
     let http_task = tokio::spawn(async move {
         info!("ClusterNAS Web UI & API (HTTP) listening on http://{http_addr}");
         let listener = tokio::net::TcpListener::bind(http_addr).await?;
-        axum::serve(listener, http_app).await?;
+        axum::serve(
+            listener,
+            http_app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await?;
         Ok::<(), anyhow::Error>(())
     });
 
@@ -174,7 +186,7 @@ async fn main() -> Result<()> {
             .context("loading TLS certificate/key")?;
         info!("ClusterNAS Web UI & MCP (HTTPS) listening on https://{https_addr}");
         axum_server::bind_rustls(https_addr, tls_cfg)
-            .serve(app.into_make_service())
+            .serve(app.into_make_service_with_connect_info::<SocketAddr>())
             .await?;
     } else {
         warn!("TLS cert/key missing; serving HTTP only");

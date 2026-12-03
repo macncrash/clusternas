@@ -1,4 +1,5 @@
 use crate::alerts::AlertRule;
+use crate::auth::AccessControlConfig;
 use crate::models::{VaultBackend, WebDavShare};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,8 @@ pub struct ClusterConfig {
     pub afs: AfsConfig,
     pub keyvault: KeyVaultConfig,
     pub agent: AgentConfig,
+    #[serde(default)]
+    pub access: AccessControlConfig,
     pub alerts: Vec<AlertRule>,
 }
 
@@ -146,6 +149,7 @@ impl Default for ClusterConfig {
                 openai_api_key: None,
                 require_approval_for_mutations: true,
             },
+            access: AccessControlConfig::default(),
             alerts: AlertRule::default_rules(),
         }
     }
@@ -193,6 +197,11 @@ impl ClusterConfig {
         }
         for u in &mut copy.webdav.users {
             u.password_hash = "<REDACTED>".to_string();
+        }
+        for u in &mut copy.access.users {
+            if !u.password_hash.is_empty() {
+                u.password_hash = "<REDACTED>".to_string();
+            }
         }
         copy
     }

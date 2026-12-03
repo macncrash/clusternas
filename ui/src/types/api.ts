@@ -471,10 +471,73 @@ export interface EnrollResponse {
   message: string;
 }
 
+export type UserRole = "admin" | "read_write" | "read_only";
+export type AuthSource = "local_vault" | "system_bsd";
+
+export interface AuthUser {
+  username: string;
+  role: UserRole;
+  source: AuthSource;
+  client_ip: string;
+}
+
+export interface AuthStatus {
+  auth_enabled: boolean;
+  needs_setup: boolean;
+  has_local_users: boolean;
+  allow_bsd_system_auth: boolean;
+  bsd_wheel_is_admin: boolean;
+  authenticated: boolean;
+  user: AuthUser | null;
+  client_ip: string;
+}
+
+export interface PublicUserAccount {
+  username: string;
+  role: UserRole;
+  source: AuthSource;
+  enabled: boolean;
+  created_at: string;
+  last_login: string | null;
+}
+
+export interface SessionInfo {
+  token_id: string;
+  username: string;
+  role: UserRole;
+  source: AuthSource;
+  client_ip: string;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface LocalBsdUser {
+  username: string;
+  uid: number;
+  in_wheel: boolean;
+}
+
+export interface AccessConfigResponse {
+  auth_enabled: boolean;
+  allow_bsd_system_auth: boolean;
+  bsd_wheel_is_admin: boolean;
+  session_ttl_hours: number;
+  mcp_ip_whitelist_enabled: boolean;
+  mcp_require_token: boolean;
+  mcp_allowed_cidrs: string[];
+  web_ip_whitelist_enabled: boolean;
+  web_allowed_cidrs: string[];
+  users: PublicUserAccount[];
+  active_sessions: SessionInfo[];
+  local_bsd_users: LocalBsdUser[];
+  client_ip: string;
+}
+
 export type NavTab =
   | "overview"
   | "storage"
   | "sharing"
   | "keyvault"
   | "agent"
+  | "access"
   | "system";

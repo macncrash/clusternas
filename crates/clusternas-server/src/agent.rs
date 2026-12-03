@@ -3,6 +3,7 @@ use anyhow::{anyhow, Result};
 use chrono::Utc;
 use clusternas_core::{
     AgentChatRequest, AgentChatResponse, AgentToolTrace, CreateDatasetRequest, PendingAgentAction,
+    UserRole,
 };
 use clusternas_mcp::McpDataProvider;
 use serde_json::json;
@@ -16,6 +17,7 @@ use uuid::Uuid;
 pub async fn handle_agent_chat(
     state: &AppState,
     req: AgentChatRequest,
+    role: UserRole,
 ) -> Result<AgentChatResponse> {
     let cfg = state.config.read().await.clone();
     let agent_used = req
@@ -25,6 +27,11 @@ pub async fn handle_agent_chat(
 
     // 1. Check if operator is approving a pending mutating action
     if let Some(action_id) = &req.approve_action_id {
+        if !role.can_write() {
+            return Err(anyhow!(
+                "Forbidden: Read-Only accounts cannot approve or execute mutating storage actions"
+            ));
+        }
         let pending = state
             .pending_actions
             .write()
@@ -38,6 +45,24 @@ pub async fn handle_agent_chat(
     let msg = req.message.trim();
     let lower = msg.to_ascii_lowercase();
     let mut traces = Vec::new();
+
+    let is_mutating_intent = lower.contains("create dataset")
+        || lower.contains("new dataset")
+        || lower.contains("create bucket")
+        || lower.contains("new bucket")
+        || (lower.contains("s3 bucket") && lower.contains("create"))
+        || lower.contains("scrub")
+        || (lower.contains("snapshot") && (lower.contains("create") || lower.contains("take")));
+
+    if is_mutating_intent && !role.can_write() {
+        return Ok(AgentChatResponse {
+            reply: "Your account has the **Read-Only** role. You can inspect telemetry, SMART health, ZFS pools, S3 buckets, WebDAV shares, and alerts, but mutating actions require a **Read/Write** or **Admin** account.".into(),
+            tool_calls: vec![],
+            pending_approval: None,
+            agent_used,
+            timestamp: Utc::now(),
+        });
+    }
 
     // 2. Detect mutating intents and gate them behind approval when configured
     if lower.contains("create dataset") || lower.contains("new dataset") {

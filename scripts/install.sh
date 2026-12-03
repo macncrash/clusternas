@@ -200,6 +200,18 @@ auto_unlock_on_boot = true
 preferred_agent = "agy"
 mcp_enabled = true
 require_approval_for_mutations = true
+
+[access]
+auth_enabled = true
+allow_bsd_system_auth = true
+bsd_wheel_is_admin = true
+session_ttl_hours = 24
+mcp_ip_whitelist_enabled = true
+mcp_require_token = false
+mcp_allowed_cidrs = ["127.0.0.1/32", "::1/128", "192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"]
+web_ip_whitelist_enabled = false
+web_allowed_cidrs = ["127.0.0.1/32", "::1/128", "192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"]
+users = []
 EOF
     chmod 0600 "${CONFIG_FILE}"
     log "Created initial ClusterNAS config at ${CONFIG_FILE}"

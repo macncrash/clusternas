@@ -1,9 +1,12 @@
 import type {
+  AccessConfigResponse,
   AfsStatus,
   AgentChatRequest,
   AgentChatResponse,
   AgentInfo,
   Alert,
+  AuthSource,
+  AuthStatus,
   BackupBundle,
   BackupFormat,
   BootMigrationPlan,
@@ -16,10 +19,13 @@ import type {
   McpInfo,
   OkMessageResponse,
   ProtocolStatus,
+  PublicUserAccount,
   S3Bucket,
   S3Config,
   S3ObjectEntry,
+  SessionInfo,
   SystemTelemetry,
+  UserRole,
   WebDavShare,
   WebDavState,
   ZfsDataset,
@@ -49,6 +55,7 @@ async function request<T>(
   }
 
   const res = await fetch(`${BASE_URL}${path}`, {
+    credentials: "same-origin",
     ...options,
     headers,
   });
@@ -82,6 +89,63 @@ async function request<T>(
 }
 
 export const api = {
+  // Authentication & Access Control (RBAC + IP Whitelists)
+  getAuthStatus: () => request<AuthStatus>("/api/auth/status"),
+  setupAdmin: (username: string, password: string) =>
+    request<{ ok: boolean; session: SessionInfo; token: string }>("/api/auth/setup", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  login: (username: string, password: string) =>
+    request<{ ok: boolean; session: SessionInfo; token: string }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
+  getAccessConfig: () => request<AccessConfigResponse>("/api/access/config"),
+  updateAccessSettings: (body: {
+    auth_enabled: boolean;
+    allow_bsd_system_auth: boolean;
+    bsd_wheel_is_admin: boolean;
+    session_ttl_hours: number;
+    mcp_ip_whitelist_enabled: boolean;
+    mcp_require_token: boolean;
+    mcp_allowed_cidrs: string[];
+    web_ip_whitelist_enabled: boolean;
+    web_allowed_cidrs: string[];
+  }) =>
+    request<{ ok: boolean }>("/api/access/settings", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  createAccessUser: (body: {
+    username: string;
+    role: UserRole;
+    source: AuthSource;
+    password?: string;
+    enabled?: boolean;
+  }) =>
+    request<PublicUserAccount>("/api/access/users", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateAccessUser: (
+    username: string,
+    body: { role?: UserRole; enabled?: boolean; password?: string }
+  ) =>
+    request<PublicUserAccount>(`/api/access/users/${encodeURIComponent(username)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  deleteAccessUser: (username: string) =>
+    request<{ ok: boolean }>(`/api/access/users/${encodeURIComponent(username)}`, {
+      method: "DELETE",
+    }),
+  revokeAllSessions: () =>
+    request<{ ok: boolean; revoked: number }>("/api/access/sessions/revoke-all", {
+      method: "POST",
+    }),
+
   // Telemetry & Disks
   getTelemetry: () => request<SystemTelemetry>("/api/telemetry"),
   getDisks: () => request<DiskInfo[]>("/api/disks"),
