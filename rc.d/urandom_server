@@ -1,0 +1,42 @@
+#!/bin/sh
+#
+# PROVIDE: urandom_server
+# REQUIRE: NETWORKING urandom_devd
+# BEFORE: clusternas
+# KEYWORD: shutdown
+#
+# Local urandom.ai PQC + OPRF key-exposure API server bound to loopback (127.0.0.1:8787).
+# Add to /etc/rc.conf:
+# urandom_server_enable="YES"
+
+. /etc/rc.subr
+
+export PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+name="urandom_server"
+rcvar="urandom_server_enable"
+
+load_rc_config $name
+
+: ${urandom_server_enable:="NO"}
+: ${urandom_server_addr:="127.0.0.1:8787"}
+: ${urandom_server_logfile:="/var/log/urandom-server.log"}
+: ${urandom_server_oprf_key:="/var/db/clusternas/urandom-oprf.key"}
+
+pidfile="/var/run/${name}.pid"
+procname="/usr/local/bin/urandom-server"
+command="/usr/sbin/daemon"
+command_args="-f -p ${pidfile} -t urandom_server -o ${urandom_server_logfile} ${procname}"
+
+start_precmd="urandom_server_precmd"
+
+urandom_server_precmd()
+{
+    mkdir -p "$(dirname "${urandom_server_oprf_key}")"
+    export URANDOM_ADDR="${urandom_server_addr}"
+    export URANDOM_OPRF_KEY_PATH="${urandom_server_oprf_key}"
+    touch "${urandom_server_logfile}"
+    chmod 0640 "${urandom_server_logfile}"
+}
+
+run_rc_command "$1"

@@ -131,6 +131,11 @@ pub fn api_router(state: Arc<AppState>) -> Router {
         .route("/api/keyvault/lock", post(lock_volume))
         .route("/api/keyvault/boot-migration/plan", get(get_boot_migration_plan))
         .route("/api/keyvault/recovery-kit", post(export_recovery_kit))
+        // Entropy Wall (urandom.ssh + urandom.ai) & Post-Quantum OpenSSH
+        .route("/api/entropy/status", get(get_entropy_status))
+        .route("/api/entropy/passphrase", post(generate_entropy_passphrase))
+        .route("/api/entropy/reseed-kernel", post(reseed_kernel_entropy))
+        .route("/api/entropy/harden-ssh", post(harden_ssh_pq))
         // Alerts
         .route("/api/alerts", get(get_alerts))
         .route("/api/alerts/{id}/ack", post(ack_alert))
@@ -1242,4 +1247,421 @@ async fn revoke_all_sessions(
     let keep = extract_cookie(&headers, SESSION_COOKIE_NAME);
     let revoked = s.sessions.revoke_all_except(keep.as_deref()).await;
     Ok(Json(json!({ "ok": true, "revoked": revoked })))
+}
+
+// ---------- Entropy Wall (urandom.ssh + urandom.ai) & Post-Quantum OpenSSH ----------
+
+const SSH_PQ_DROPIN_DIR: &str = "/etc/ssh/sshd_config.d";
+const SSH_PQ_DROPIN_PATH: &str = "/etc/ssh/sshd_config.d/90-clusternas-pq.conf";
+const SSHD_CONFIG_PATH: &str = "/etc/ssh/sshd_config";
+
+fn has_tpm2_getrandom() -> bool {
+    std::path::Path::new("/dev/tpm0").exists()
+        && std::path::Path::new("/usr/local/bin/tpm2_getrandom").exists()
+}
+
+fn urandom_devd_bin() -> Option<String> {
+    for candidate in ["/usr/local/bin/urandom-devd", "/usr/bin/urandom-devd"] {
+        if std::path::Path::new(candidate).exists() {
+            return Some(candidate.to_string());
+        }
+    }
+    None
+}
+
+async fn probe_urandom_server_healthz(addr: &str) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let fut = async {
+        let mut stream = tokio::net::TcpStream::connect(addr).await.ok()?;
+        stream
+            .write_all(b"GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            .await
+            .ok()?;
+        let mut resp = Vec::with_capacity(256);
+        let _ = stream.read_to_end(&mut resp).await;
+        let text = String::from_utf8_lossy(&resp);
+        Some(text.starts_with("HTTP/1.1 200") || text.starts_with("HTTP/1.0 200"))
+    };
+    tokio::time::timeout(Duration::from_millis(600), fut)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(false)
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct SshPqStatus {
+    hardening_profile_installed: bool,
+    kex_algorithms: Vec<String>,
+    ciphers: Vec<String>,
+    macs: Vec<String>,
+    rekey_limit: String,
+    pq_kex_preferred: bool,
+    legacy_nist_curves_removed: bool,
+    rekey_limit_enforced: bool,
+}
+
+async fn inspect_sshd_posture() -> SshPqStatus {
+    let profile_installed = std::path::Path::new(SSH_PQ_DROPIN_PATH).exists();
+    let mut kex_algorithms = Vec::new();
+    let mut ciphers = Vec::new();
+    let mut macs = Vec::new();
+    let mut rekey_limit = String::from("unknown");
+
+    if let Ok(Ok(out)) = tokio::time::timeout(
+        Duration::from_secs(4),
+        tokio::process::Command::new("sshd").arg("-T").output(),
+    )
+    .await
+    {
+        if out.status.success() {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            for line in stdout.lines() {
+                let mut parts = line.splitn(2, char::is_whitespace);
+                let Some(key) = parts.next() else { continue };
+                let Some(val) = parts.next().map(str::trim) else {
+                    continue;
+                };
+                match key.to_ascii_lowercase().as_str() {
+                    "kexalgorithms" => {
+                        kex_algorithms = val
+                            .split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                    }
+                    "ciphers" => {
+                        ciphers = val
+                            .split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                    }
+                    "macs" => {
+                        macs = val
+                            .split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                    }
+                    "rekeylimit" => {
+                        rekey_limit = val.to_string();
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    let pq_kex_preferred = kex_algorithms
+        .first()
+        .map(|k| k.contains("mlkem768") || k.contains("sntrup761"))
+        .unwrap_or(false);
+    let legacy_nist_curves_removed = !kex_algorithms.is_empty()
+        && !kex_algorithms.iter().any(|k| k.contains("nistp"));
+    let rekey_limit_enforced =
+        !rekey_limit.is_empty() && rekey_limit != "0 0" && rekey_limit != "unknown";
+
+    SshPqStatus {
+        hardening_profile_installed: profile_installed,
+        kex_algorithms,
+        ciphers,
+        macs,
+        rekey_limit,
+        pq_kex_preferred,
+        legacy_nist_curves_removed,
+        rekey_limit_enforced,
+    }
+}
+
+async fn get_entropy_status() -> ApiResult<Value> {
+    let devd_bin = urandom_devd_bin();
+    let urandom_cli_installed = std::path::Path::new("/usr/local/bin/urandom").exists();
+    let socket_path = std::env::var("URANDOM_AI_SOCKET")
+        .unwrap_or_else(|_| clusternas_keyvault::crypto::URANDOM_SOCKET_PATH.to_string());
+    let socket_present = std::path::Path::new(&socket_path).exists();
+    let socket_path_clone = socket_path.clone();
+    let socket_streaming = tokio::task::spawn_blocking(move || {
+        clusternas_keyvault::crypto::read_urandom_socket_bytes(&socket_path_clone, 16).is_some()
+    })
+    .await
+    .unwrap_or(false);
+
+    // Run `urandom-devd health --json` (mixing TPM 2.0 when available)
+    let mut health_json: Option<Value> = None;
+    let mut health_error: Option<String> = None;
+    if let Some(bin) = &devd_bin {
+        let mut cmd = tokio::process::Command::new(bin);
+        cmd.args(["health", "--json"]);
+        if has_tpm2_getrandom() {
+            cmd.args(["--mix-cmd", "/usr/local/bin/tpm2_getrandom 32"]);
+        }
+        match tokio::time::timeout(Duration::from_secs(12), cmd.output()).await {
+            Ok(Ok(out)) if out.status.success() => {
+                match serde_json::from_slice::<Value>(&out.stdout) {
+                    Ok(v) => health_json = Some(v),
+                    Err(e) => health_error = Some(format!("Invalid JSON from urandom-devd: {e}")),
+                }
+            }
+            Ok(Ok(out)) => {
+                health_error = Some(String::from_utf8_lossy(&out.stderr).trim().to_string());
+            }
+            Ok(Err(e)) => health_error = Some(format!("Failed to execute urandom-devd: {e}")),
+            Err(_) => health_error = Some("urandom-devd health check timed out".to_string()),
+        }
+    }
+
+    // FreeBSD kernel random sources (`sysctl -n kern.random.random_sources`)
+    let kernel_random_sources = match tokio::time::timeout(
+        Duration::from_secs(3),
+        tokio::process::Command::new("sysctl")
+            .args(["-n", "kern.random.random_sources"])
+            .output(),
+    )
+    .await
+    {
+        Ok(Ok(out)) if out.status.success() => {
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        }
+        _ => String::new(),
+    };
+
+    let urandom_server_running = probe_urandom_server_healthz("127.0.0.1:8787").await;
+    let ssh_pq = inspect_sshd_posture().await;
+
+    let samples = health_json
+        .as_ref()
+        .and_then(|v| v.get("samples"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let rct_passed = health_json
+        .as_ref()
+        .and_then(|v| v.get("rct_passed"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let apt_passed = health_json
+        .as_ref()
+        .and_then(|v| v.get("apt_passed"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let ones_fraction = health_json
+        .as_ref()
+        .and_then(|v| v.get("ones_fraction"))
+        .and_then(Value::as_f64);
+    let sources: Vec<String> = health_json
+        .as_ref()
+        .and_then(|v| v.get("sources"))
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    Ok(Json(json!({
+        "urandom_devd_installed": devd_bin.is_some(),
+        "urandom_cli_installed": urandom_cli_installed,
+        "socket_path": socket_path,
+        "socket_present": socket_present,
+        "socket_streaming": socket_streaming,
+        "keyvault_mixing_active": socket_streaming,
+        "tpm2_entropy_mixing": has_tpm2_getrandom(),
+        "urandom_server_running": urandom_server_running,
+        "urandom_server_url": "http://127.0.0.1:8787",
+        "kernel_random_sources": kernel_random_sources,
+        "health": {
+            "samples": samples,
+            "rct_passed": rct_passed,
+            "apt_passed": apt_passed,
+            "ones_fraction": ones_fraction,
+            "sources": sources,
+            "error": health_error,
+        },
+        "ssh_pq": ssh_pq,
+        "checked_at": Utc::now(),
+    })))
+}
+
+#[derive(Deserialize)]
+struct EntropyPassphraseReq {
+    words: Option<u32>,
+}
+
+async fn generate_entropy_passphrase(Json(req): Json<EntropyPassphraseReq>) -> ApiResult<Value> {
+    let bin = urandom_devd_bin().ok_or_else(|| {
+        ApiError::bad_request("urandom-devd is not installed on this NAS host")
+    })?;
+    let words = req.words.unwrap_or(6).clamp(4, 12);
+    let mut cmd = tokio::process::Command::new(&bin);
+    cmd.args(["passphrase", "--words", &words.to_string(), "--json"]);
+    if has_tpm2_getrandom() {
+        cmd.args(["--mix-cmd", "/usr/local/bin/tpm2_getrandom 32"]);
+    }
+    let out = tokio::time::timeout(Duration::from_secs(12), cmd.output())
+        .await
+        .map_err(|_| ApiError::internal(anyhow::anyhow!("urandom-devd timed out")))?
+        .map_err(|e| ApiError::internal(anyhow::anyhow!("Failed to run urandom-devd: {e}")))?;
+
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(ApiError::internal(anyhow::anyhow!(
+            "urandom-devd passphrase failed: {}",
+            stderr.trim()
+        )));
+    }
+    let parsed: Value = serde_json::from_slice(&out.stdout)?;
+    Ok(Json(parsed))
+}
+
+async fn reseed_kernel_entropy(State(s): State<Arc<AppState>>) -> ApiResult<Value> {
+    let bin = urandom_devd_bin().ok_or_else(|| {
+        ApiError::bad_request("urandom-devd is not installed on this NAS host")
+    })?;
+    let mut cmd = tokio::process::Command::new(&bin);
+    cmd.args(["bytes", "64", "--raw"]);
+    if has_tpm2_getrandom() {
+        cmd.args(["--mix-cmd", "/usr/local/bin/tpm2_getrandom 32"]);
+    }
+    let out = tokio::time::timeout(Duration::from_secs(12), cmd.output())
+        .await
+        .map_err(|_| ApiError::internal(anyhow::anyhow!("urandom-devd timed out")))?
+        .map_err(|e| ApiError::internal(anyhow::anyhow!("Failed to run urandom-devd: {e}")))?;
+
+    if !out.status.success() || out.stdout.len() != 64 {
+        return Err(ApiError::internal(anyhow::anyhow!(
+            "urandom-devd did not return 64 raw entropy bytes (got {} bytes)",
+            out.stdout.len()
+        )));
+    }
+
+    // Feed 512 bits of conditioned wall-of-entropy directly into FreeBSD Fortuna (/dev/random)
+    tokio::fs::write("/dev/random", &out.stdout)
+        .await
+        .map_err(|e| {
+            ApiError::internal(anyhow::anyhow!(
+                "Failed to write entropy bytes to /dev/random: {e}"
+            ))
+        })?;
+
+    s.alerts
+        .emit(
+            "ENTROPY_KERNEL_RESEED",
+            clusternas_core::AlertSeverity::Info,
+            "entropy:kernel".to_string(),
+            "Reseeded FreeBSD /dev/random from urandom-devd".to_string(),
+            "Fed 64 conditioned bytes (512 bits) from the local urandom.ssh entropy wall (OS + CPU jitter + RDSEED + TPM 2.0) into the kernel Fortuna pool.".to_string(),
+        )
+        .await;
+
+    Ok(Json(json!({
+        "ok": true,
+        "bytes_fed": 64,
+        "message": "Fed 64 conditioned bytes (512 bits) from urandom-devd wall-of-entropy into FreeBSD /dev/random."
+    })))
+}
+
+async fn harden_ssh_pq(State(s): State<Arc<AppState>>) -> ApiResult<Value> {
+    let dropin_content = concat!(
+        "# Managed by ClusterNAS (urandom.ssh Post-Quantum OpenSSH Profile)\n",
+        "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256\n",
+        "Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com\n",
+        "MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com\n",
+        "RekeyLimit 512M 1h\n"
+    );
+
+    tokio::fs::create_dir_all(SSH_PQ_DROPIN_DIR)
+        .await
+        .map_err(|e| {
+            ApiError::internal(anyhow::anyhow!(
+                "Failed to create {SSH_PQ_DROPIN_DIR}: {e}"
+            ))
+        })?;
+
+    let orig_sshd_cfg = tokio::fs::read_to_string(SSHD_CONFIG_PATH)
+        .await
+        .map_err(|e| {
+            ApiError::internal(anyhow::anyhow!(
+                "Failed to read {SSHD_CONFIG_PATH}: {e}"
+            ))
+        })?;
+
+    let include_line = "Include /etc/ssh/sshd_config.d/*.conf";
+    let needs_include = !orig_sshd_cfg
+        .lines()
+        .any(|l| l.trim().eq_ignore_ascii_case(include_line));
+
+    tokio::fs::write(SSH_PQ_DROPIN_PATH, dropin_content)
+        .await
+        .map_err(|e| {
+            ApiError::internal(anyhow::anyhow!(
+                "Failed to write {SSH_PQ_DROPIN_PATH}: {e}"
+            ))
+        })?;
+
+    if needs_include {
+        let updated_cfg = format!("{include_line}\n{orig_sshd_cfg}");
+        tokio::fs::write(SSHD_CONFIG_PATH, updated_cfg)
+            .await
+            .map_err(|e| {
+                ApiError::internal(anyhow::anyhow!(
+                    "Failed to update {SSHD_CONFIG_PATH}: {e}"
+                ))
+            })?;
+    }
+
+    // Validate configuration with `sshd -t` BEFORE reloading (zero-lockout guarantee)
+    let test_out = tokio::process::Command::new("sshd")
+        .arg("-t")
+        .output()
+        .await
+        .map_err(|e| ApiError::internal(anyhow::anyhow!("Failed to run sshd -t: {e}")))?;
+
+    if !test_out.status.success() {
+        // Roll back immediately
+        let _ = tokio::fs::remove_file(SSH_PQ_DROPIN_PATH).await;
+        if needs_include {
+            let _ = tokio::fs::write(SSHD_CONFIG_PATH, &orig_sshd_cfg).await;
+        }
+        let stderr = String::from_utf8_lossy(&test_out.stderr);
+        return Err(ApiError::internal(anyhow::anyhow!(
+            "sshd -t validation failed (rolled back cleanly): {}",
+            stderr.trim()
+        )));
+    }
+
+    // Gracefully reload sshd (existing SSH sessions stay alive)
+    let reload_out = tokio::process::Command::new("service")
+        .args(["sshd", "reload"])
+        .output()
+        .await
+        .map_err(|e| ApiError::internal(anyhow::anyhow!("Failed to reload sshd: {e}")))?;
+
+    if !reload_out.status.success() {
+        let stderr = String::from_utf8_lossy(&reload_out.stderr);
+        return Err(ApiError::internal(anyhow::anyhow!(
+            "sshd reload failed: {}",
+            stderr.trim()
+        )));
+    }
+
+    let posture = inspect_sshd_posture().await;
+    s.alerts
+        .emit(
+            "SSH_PQ_HARDENED",
+            clusternas_core::AlertSeverity::Info,
+            "entropy:sshd".to_string(),
+            "Applied Post-Quantum OpenSSH hardening profile".to_string(),
+            format!(
+                "Enabled ML-KEM-768 + sntrup761 hybrid KEX, removed legacy NIST curves/SHA-1 MACs, and enforced RekeyLimit {}.",
+                posture.rekey_limit
+            ),
+        )
+        .await;
+
+    Ok(Json(json!({
+        "ok": true,
+        "ssh_pq": posture,
+        "message": "Hardened OpenSSH with ML-KEM-768 + sntrup761 PQ KEX, AEAD ciphers, EtM MACs, and RekeyLimit 512M 1h."
+    })))
 }

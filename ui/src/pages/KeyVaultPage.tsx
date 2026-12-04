@@ -1,18 +1,27 @@
 import { useEffect, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   Cpu,
+  Dices,
   Download,
   HardDrive,
   KeyRound,
   Lock,
+  Radio,
   RefreshCw,
+  Shield,
   ShieldCheck,
   Terminal,
   Unlock,
   Usb,
 } from "lucide-react";
-import type { BootMigrationPlan, HardwareTokenStatus } from "../types/api";
+import type {
+  BootMigrationPlan,
+  EntropyPassphraseResponse,
+  EntropyStatus,
+  HardwareTokenStatus,
+} from "../types/api";
 import { api } from "../lib/api";
 import {
   downloadTextFile,
@@ -58,6 +67,16 @@ export function KeyVaultPage({
   const [kitPassphrase, setKitPassphrase] = useState("");
   const [exportingKit, setExportingKit] = useState(false);
 
+  // Entropy Wall (urandom.ssh + urandom.ai) & Post-Quantum OpenSSH
+  const [entropy, setEntropy] = useState<EntropyStatus | null>(null);
+  const [loadingEntropy, setLoadingEntropy] = useState(false);
+  const [reseedingKernel, setReseedingKernel] = useState(false);
+  const [hardeningSsh, setHardeningSsh] = useState(false);
+  const [passphraseWords, setPassphraseWords] = useState(6);
+  const [generatingPassphrase, setGeneratingPassphrase] = useState(false);
+  const [generatedPassphrase, setGeneratedPassphrase] =
+    useState<EntropyPassphraseResponse | null>(null);
+
   const loadMigrationPlan = async () => {
     setLoadingPlan(true);
     try {
@@ -70,8 +89,23 @@ export function KeyVaultPage({
     }
   };
 
+  const loadEntropyStatus = async (silent = false) => {
+    setLoadingEntropy(true);
+    try {
+      const st = await api.getEntropyStatus();
+      setEntropy(st);
+    } catch (e) {
+      if (!silent) {
+        onNotify("error", "Entropy wall health check failed", String(e));
+      }
+    } finally {
+      setLoadingEntropy(false);
+    }
+  };
+
   useEffect(() => {
     void loadMigrationPlan();
+    void loadEntropyStatus(true);
   }, []);
 
   useEffect(() => {
@@ -159,6 +193,48 @@ export function KeyVaultPage({
       onNotify("error", "Recovery kit export failed", String(e));
     } finally {
       setExportingKit(false);
+    }
+  };
+
+  const handleReseedKernel = async () => {
+    setReseedingKernel(true);
+    try {
+      const res = await api.reseedKernelEntropy();
+      onNotify("success", "FreeBSD /dev/random Reseeded", res.message);
+      await loadEntropyStatus(true);
+    } catch (e) {
+      onNotify("error", "Kernel entropy reseed failed", String(e));
+    } finally {
+      setReseedingKernel(false);
+    }
+  };
+
+  const handleHardenSsh = async () => {
+    setHardeningSsh(true);
+    try {
+      const res = await api.hardenSshPq();
+      onNotify("success", "OpenSSH Post-Quantum Profile Applied", res.message);
+      await loadEntropyStatus(true);
+    } catch (e) {
+      onNotify("error", "OpenSSH hardening failed", String(e));
+    } finally {
+      setHardeningSsh(false);
+    }
+  };
+
+  const handleGeneratePassphrase = async () => {
+    setGeneratingPassphrase(true);
+    try {
+      const res = await api.generateEntropyPassphrase(passphraseWords);
+      setGeneratedPassphrase(res);
+      onNotify(
+        "success",
+        `Generated ${res.words}-word Diceware passphrase (${res.bits} bits)`
+      );
+    } catch (e) {
+      onNotify("error", "Diceware generation failed", String(e));
+    } finally {
+      setGeneratingPassphrase(false);
     }
   };
 
@@ -615,6 +691,338 @@ export function KeyVaultPage({
                 : "Export Encrypted Recovery Kit"}
             </Button>
           </form>
+        </Panel>
+      </div>
+
+      {/* Row 4: Entropy Wall (urandom.ssh + urandom.ai) & Post-Quantum OpenSSH */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Local Entropy Wall */}
+        <Panel>
+          <PanelHeader
+            title="Entropy Wall (urandom.ssh + urandom.ai)"
+            subtitle="SP 800-90B health-gated Hash_DRBG mixing OS + CPU jitter + RDSEED + TPM 2.0"
+            icon={<Radio className="w-4 h-4" />}
+            action={
+              <div className="flex items-center gap-2">
+                <Badge
+                  tone={
+                    entropy?.health.rct_passed && entropy?.health.apt_passed
+                      ? "emerald"
+                      : entropy?.urandom_devd_installed
+                      ? "amber"
+                      : "neutral"
+                  }
+                  dot
+                >
+                  {entropy?.health.rct_passed && entropy?.health.apt_passed
+                    ? "SP 800-90B PASS"
+                    : entropy?.urandom_devd_installed
+                    ? "CHECK PENDING"
+                    : "UNAVAILABLE"}
+                </Badge>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => void loadEntropyStatus()}
+                  disabled={loadingEntropy}
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${loadingEntropy ? "animate-spin" : ""}`}
+                  />
+                  Check
+                </Button>
+              </div>
+            }
+          />
+          <div className="p-4 space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+              <div className="p-2.5 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase">
+                  Unix Socket
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <span
+                    className={
+                      entropy?.socket_streaming
+                        ? "text-ok-fg font-semibold"
+                        : "text-ink-2"
+                    }
+                  >
+                    {entropy?.socket_streaming ? "STREAMING" : "OFFLINE"}
+                  </span>
+                </div>
+                <div className="text-[10px] text-ink-3 truncate mt-0.5">
+                  {entropy?.socket_path || "/var/run/urandom.ai.sock"}
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase">
+                  urandom.ai PQC
+                </div>
+                <div className="mt-1">
+                  <span
+                    className={
+                      entropy?.urandom_server_running
+                        ? "text-ok-fg font-semibold"
+                        : "text-ink-2"
+                    }
+                  >
+                    {entropy?.urandom_server_running ? "ONLINE :8787" : "STOPPED"}
+                  </span>
+                </div>
+                <div className="text-[10px] text-ink-3 truncate mt-0.5">
+                  Loopback OPRF + PQC
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded bg-well border border-line col-span-2 sm:col-span-1">
+                <div className="text-[10px] text-ink-3 uppercase">
+                  Bit Balance
+                </div>
+                <div className="text-ink-1 font-semibold mt-1">
+                  {entropy?.health.ones_fraction != null
+                    ? `${(entropy.health.ones_fraction * 100).toFixed(2)}% 1s`
+                    : "—"}
+                </div>
+                <div className="text-[10px] text-ink-3 mt-0.5">
+                  {entropy?.health.samples
+                    ? `${entropy.health.samples} samples`
+                    : "RCT + APT"}
+                </div>
+              </div>
+            </div>
+
+            {/* Active Sources */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono uppercase text-ink-2">
+                <span>Active Entropy Wall Sources</span>
+                <span className="text-ink-3">
+                  Key Vault Mixing:{" "}
+                  <strong
+                    className={
+                      entropy?.keyvault_mixing_active
+                        ? "text-ok-fg"
+                        : "text-ink-2"
+                    }
+                  >
+                    {entropy?.keyvault_mixing_active ? "ACTIVE" : "FALLBACK"}
+                  </strong>
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(entropy?.health.sources ?? []).length > 0 ? (
+                  entropy!.health.sources.map((src) => (
+                    <Badge key={src} tone="neutral">
+                      {src === "local-cmd" && entropy?.tpm2_entropy_mixing
+                        ? "tpm2-getrandom (/dev/tpm0)"
+                        : src}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-xs text-ink-3 font-mono">
+                    {entropy?.health.error || "Run health check to query sources"}
+                  </span>
+                )}
+              </div>
+              {entropy?.kernel_random_sources && (
+                <div className="text-[11px] font-mono text-ink-3">
+                  FreeBSD Fortuna sources:{" "}
+                  <span className="text-ink-2">
+                    {entropy.kernel_random_sources}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Kernel Reseed + Diceware Generator */}
+            <div className="pt-3 border-t border-line space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={reseedingKernel || !entropy?.urandom_devd_installed}
+                  onClick={handleReseedKernel}
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  {reseedingKernel
+                    ? "Feeding 512 bits..."
+                    : "Reseed /dev/random (512-bit)"}
+                </Button>
+
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={passphraseWords}
+                    onChange={(e) => setPassphraseWords(Number(e.target.value))}
+                    className="bg-well border border-line rounded px-2 py-1 text-xs font-mono text-ink-1 outline-none focus:border-signal"
+                  >
+                    <option value={5}>5 words</option>
+                    <option value={6}>6 words</option>
+                    <option value={8}>8 words</option>
+                    <option value={10}>10 words</option>
+                  </select>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={
+                      generatingPassphrase || !entropy?.urandom_devd_installed
+                    }
+                    onClick={handleGeneratePassphrase}
+                  >
+                    <Dices className="w-3.5 h-3.5" />
+                    {generatingPassphrase ? "Drawing..." : "Diceware"}
+                  </Button>
+                </div>
+              </div>
+
+              {generatedPassphrase && (
+                <div className="p-3 rounded bg-well border border-signal-border space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase text-ink-2">
+                      EFF Large Wordlist · {generatedPassphrase.words} words ·{" "}
+                      {generatedPassphrase.bits} bits
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <CopyButton
+                        value={generatedPassphrase.passphrase}
+                        label="Copy"
+                      />
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => {
+                          setKitPassphrase(generatedPassphrase.passphrase);
+                          onNotify(
+                            "info",
+                            "Loaded into Recovery Kit passphrase field"
+                          );
+                        }}
+                      >
+                        Use for Kit
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="font-mono text-xs text-ink-1 break-all select-all">
+                    {generatedPassphrase.passphrase}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </Panel>
+
+        {/* Post-Quantum OpenSSH Hardening */}
+        <Panel>
+          <PanelHeader
+            title="Post-Quantum OpenSSH Posture"
+            subtitle="ML-KEM-768 / sntrup761 hybrid KEX, AEAD ciphers, EtM MACs & 512M/1h rekeying"
+            icon={<Shield className="w-4 h-4" />}
+            action={
+              <Badge
+                tone={
+                  entropy?.ssh_pq.hardening_profile_installed &&
+                  entropy?.ssh_pq.rekey_limit_enforced &&
+                  entropy?.ssh_pq.legacy_nist_curves_removed
+                    ? "emerald"
+                    : "amber"
+                }
+                dot
+              >
+                {entropy?.ssh_pq.hardening_profile_installed &&
+                entropy?.ssh_pq.rekey_limit_enforced
+                  ? "PQ HARDENED"
+                  : "DEFAULT SSHD"}
+              </Badge>
+            }
+          />
+          <div className="p-4 space-y-4">
+            <div className="grid grid-cols-3 gap-2.5 text-xs font-mono">
+              <div className="p-2.5 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase">PQ Hybrid</div>
+                <div
+                  className={`mt-1 font-semibold ${
+                    entropy?.ssh_pq.pq_kex_preferred
+                      ? "text-ok-fg"
+                      : "text-warn-fg"
+                  }`}
+                >
+                  {entropy?.ssh_pq.pq_kex_preferred ? "ML-KEM-768" : "LEGACY"}
+                </div>
+              </div>
+              <div className="p-2.5 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase">
+                  RekeyLimit
+                </div>
+                <div
+                  className={`mt-1 font-semibold ${
+                    entropy?.ssh_pq.rekey_limit_enforced
+                      ? "text-ok-fg"
+                      : "text-warn-fg"
+                  }`}
+                >
+                  {entropy?.ssh_pq.rekey_limit || "—"}
+                </div>
+              </div>
+              <div className="p-2.5 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase">
+                  NIST Curves
+                </div>
+                <div
+                  className={`mt-1 font-semibold ${
+                    entropy?.ssh_pq.legacy_nist_curves_removed
+                      ? "text-ok-fg"
+                      : "text-warn-fg"
+                  }`}
+                >
+                  {entropy?.ssh_pq.legacy_nist_curves_removed
+                    ? "REMOVED"
+                    : "ALLOWED"}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-[11px] font-mono">
+              <div className="p-2.5 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase mb-1">
+                  Active KexAlgorithms
+                </div>
+                <div className="text-ink-2 break-all leading-relaxed">
+                  {(entropy?.ssh_pq.kex_algorithms ?? []).join(", ") || "—"}
+                </div>
+              </div>
+              <div className="p-2.5 rounded bg-well border border-line">
+                <div className="text-[10px] text-ink-3 uppercase mb-1">
+                  Active Ciphers &amp; MACs
+                </div>
+                <div className="text-ink-2 break-all leading-relaxed">
+                  {(entropy?.ssh_pq.ciphers ?? []).slice(0, 3).join(", ") || "—"}
+                  {entropy?.ssh_pq.macs?.length
+                    ? ` · ${entropy.ssh_pq.macs.slice(0, 2).join(", ")}`
+                    : ""}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="text-[11px] text-ink-2">
+                Validates with <code className="font-mono text-ink-1">sshd -t</code>{" "}
+                before reloading (zero lockout).
+              </span>
+              <Button
+                variant="primary"
+                size="md"
+                disabled={hardeningSsh}
+                onClick={handleHardenSsh}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {hardeningSsh
+                  ? "Hardening..."
+                  : entropy?.ssh_pq.hardening_profile_installed
+                  ? "Re-Apply PQ Profile"
+                  : "Harden OpenSSH PQ KEX"}
+              </Button>
+            </div>
+          </div>
         </Panel>
       </div>
     </div>

@@ -15,6 +15,8 @@ import type {
   CreatePoolRequest,
   DiskInfo,
   EnrollResponse,
+  EntropyPassphraseResponse,
+  EntropyStatus,
   HardwareTokenStatus,
   McpInfo,
   OkMessageResponse,
@@ -24,6 +26,7 @@ import type {
   S3Config,
   S3ObjectEntry,
   SessionInfo,
+  SshPqStatus,
   SystemTelemetry,
   UserRole,
   WebDavShare,
@@ -327,6 +330,24 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ passphrase }),
       }
+    ),
+
+  // Entropy Wall (urandom.ssh + urandom.ai) & Post-Quantum OpenSSH
+  getEntropyStatus: () => request<EntropyStatus>("/api/entropy/status"),
+  generateEntropyPassphrase: (words = 6) =>
+    request<EntropyPassphraseResponse>("/api/entropy/passphrase", {
+      method: "POST",
+      body: JSON.stringify({ words }),
+    }),
+  reseedKernelEntropy: () =>
+    request<{ ok: boolean; bytes_fed: number; message: string }>(
+      "/api/entropy/reseed-kernel",
+      { method: "POST" }
+    ),
+  hardenSshPq: () =>
+    request<{ ok: boolean; ssh_pq: SshPqStatus; message: string }>(
+      "/api/entropy/harden-ssh",
+      { method: "POST" }
     ),
 
   // Alerts

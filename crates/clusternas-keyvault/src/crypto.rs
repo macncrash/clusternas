@@ -7,15 +7,18 @@ use argon2::Argon2;
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use chrono::{DateTime, Utc};
 use clusternas_core::VaultBackend;
-use rand::RngCore;
+use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::io::Read;
+use std::time::Duration;
 use zeroize::Zeroizing;
 
 pub const VMK_LEN: usize = 32;
 pub const VOLUME_KEY_LEN: usize = 32;
 pub const NONCE_LEN: usize = 12;
 pub const SALT_LEN: usize = 16;
+pub const URANDOM_SOCKET_PATH: &str = "/var/run/urandom.ai.sock";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PassphraseWrappedKey {
@@ -54,11 +57,63 @@ pub struct RecoveryVolumeEntry {
     pub enrolled_at: DateTime<Utc>,
 }
 
-/// Generate `len` cryptographically secure random bytes wrapped in `Zeroizing`.
-pub fn generate_random_key(len: usize) -> Zeroizing<Vec<u8>> {
+/// Opportunistically read `len` conditioned bytes from the local `urandom-devd` Unix socket.
+/// Returns `None` (fail-open) if the socket is unavailable or times out.
+#[cfg(unix)]
+pub fn read_urandom_socket_bytes(socket_path: &str, len: usize) -> Option<Zeroizing<Vec<u8>>> {
+    use std::os::unix::net::UnixStream;
+    if len == 0 {
+        return Some(Zeroizing::new(Vec::new()));
+    }
+    let mut stream = UnixStream::connect(socket_path).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
     let mut buf = vec![0u8; len];
-    rand::thread_rng().fill_bytes(&mut buf);
-    Zeroizing::new(buf)
+    stream.read_exact(&mut buf).ok()?;
+    Some(Zeroizing::new(buf))
+}
+
+#[cfg(not(unix))]
+pub fn read_urandom_socket_bytes(_socket_path: &str, _len: usize) -> Option<Zeroizing<Vec<u8>>> {
+    None
+}
+
+/// Mix OS CSPRNG bytes with supplementary `urandom-devd` wall-of-entropy bytes using a
+/// domain-separated SHA-256 counter-mode combiner so the output is at least as strong
+/// as the strongest contributing source.
+pub fn mix_entropy_buffers(os_bytes: &[u8], wall_bytes: &[u8]) -> Zeroizing<Vec<u8>> {
+    let target_len = os_bytes.len();
+    let mut out = Vec::with_capacity(target_len);
+    let mut counter: u32 = 1;
+    while out.len() < target_len {
+        let mut h = Sha256::new();
+        h.update(b"clusternas-entropy-mix-v1:");
+        h.update(counter.to_be_bytes());
+        h.update((os_bytes.len() as u64).to_be_bytes());
+        h.update(os_bytes);
+        h.update((wall_bytes.len() as u64).to_be_bytes());
+        h.update(wall_bytes);
+        let block = h.finalize();
+        let take = (target_len - out.len()).min(block.len());
+        out.extend_from_slice(&block[..take]);
+        counter = counter.wrapping_add(1);
+    }
+    Zeroizing::new(out)
+}
+
+/// Generate `len` cryptographically secure random bytes wrapped in `Zeroizing`.
+/// Always draws from `OsRng` and opportunistically mixes conditioned bytes from the
+/// local `urandom-devd` entropy wall socket (`/var/run/urandom.ai.sock` or `URANDOM_AI_SOCKET`).
+pub fn generate_random_key(len: usize) -> Zeroizing<Vec<u8>> {
+    let mut os_buf = Zeroizing::new(vec![0u8; len]);
+    OsRng.fill_bytes(&mut os_buf);
+
+    let sock_path = std::env::var("URANDOM_AI_SOCKET")
+        .unwrap_or_else(|_| URANDOM_SOCKET_PATH.to_string());
+    if let Some(wall_buf) = read_urandom_socket_bytes(&sock_path, len) {
+        return mix_entropy_buffers(&os_buf, &wall_buf);
+    }
+
+    os_buf
 }
 
 /// Compute lowercase hex SHA-256 fingerprint of key material (safe for non-secret verification).
@@ -269,4 +324,66 @@ pub fn decrypt_recovery_kit(kit_json: &str, passphrase: &str) -> Result<Recovery
     let payload: RecoveryKitPayload =
         serde_json::from_slice(&plaintext).context("parsing decrypted recovery kit payload")?;
     Ok(payload)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mix_entropy_buffers_matches_length_and_sensitivity() {
+        let os_a = [0x11u8; 32];
+        let os_b = [0x22u8; 32];
+        let wall_a = [0xAAu8; 32];
+        let wall_b = [0xBBu8; 32];
+
+        let m1 = mix_entropy_buffers(&os_a, &wall_a);
+        let m2 = mix_entropy_buffers(&os_a, &wall_a);
+        let m3 = mix_entropy_buffers(&os_b, &wall_a);
+        let m4 = mix_entropy_buffers(&os_a, &wall_b);
+
+        assert_eq!(m1.len(), 32);
+        assert_eq!(&*m1, &*m2);
+        assert_ne!(&*m1, &*m3);
+        assert_ne!(&*m1, &*m4);
+        assert_ne!(&*m1, &os_a);
+        assert_ne!(&*m1, &wall_a);
+
+        // Multi-block length (64 bytes)
+        let big = mix_entropy_buffers(&[0x42u8; 64], &[0x99u8; 64]);
+        assert_eq!(big.len(), 64);
+        assert_ne!(&big[..32], &big[32..]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_urandom_socket_streams_exact_bytes() {
+        use std::io::Write;
+        use std::os::unix::net::UnixListener;
+
+        let path = format!("/tmp/clusternas-test-urandom-{}.sock", std::process::id());
+        let _ = std::fs::remove_file(&path);
+        let listener = UnixListener::bind(&path).expect("bind test unix socket");
+
+        let server = std::thread::spawn(move || {
+            if let Ok((mut conn, _)) = listener.accept() {
+                let _ = conn.write_all(&[0x5Au8; 64]);
+            }
+        });
+
+        let got = read_urandom_socket_bytes(&path, 32).expect("read 32 bytes from unix socket");
+        assert_eq!(got.as_slice(), &[0x5Au8; 32]);
+
+        let _ = server.join();
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn generate_random_key_fails_open_when_socket_absent() {
+        let k1 = generate_random_key(32);
+        let k2 = generate_random_key(32);
+        assert_eq!(k1.len(), 32);
+        assert_eq!(k2.len(), 32);
+        assert_ne!(&*k1, &*k2);
+    }
 }

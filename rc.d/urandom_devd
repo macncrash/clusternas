@@ -1,0 +1,59 @@
+#!/bin/sh
+#
+# PROVIDE: urandom_devd
+# REQUIRE: NETWORKING
+# BEFORE: clusternas clusternas_unlock
+# KEYWORD: shutdown
+#
+# Local-first wall-of-entropy daemon from urandom.ssh (OS + CPU jitter + RDSEED
+# + FreeBSD TPM 2.0 + optional USB ESP32 Wi-Fi RF / mic mixing), serving
+# NIST SP 800-90B health-gated SP 800-90A Hash_DRBG bytes over a Unix socket.
+#
+# Add to /etc/rc.conf:
+# urandom_devd_enable="YES"
+# urandom_devd_flags=""  # e.g. "--mix-serial /dev/cuaU0 --mix-mic"
+
+. /etc/rc.subr
+
+export PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+name="urandom_devd"
+rcvar="urandom_devd_enable"
+
+load_rc_config $name
+
+: ${urandom_devd_enable:="NO"}
+: ${urandom_devd_socket:="/var/run/urandom.ai.sock"}
+: ${urandom_devd_mode:="0660"}
+: ${urandom_devd_logfile:="/var/log/urandom-devd.log"}
+: ${urandom_devd_flags:=""}
+
+pidfile="/var/run/${name}.pid"
+procname="/usr/local/bin/urandom-devd"
+start_cmd="urandom_devd_start"
+stop_postcmd="urandom_devd_poststop"
+
+urandom_devd_start()
+{
+    rm -f "${urandom_devd_socket}"
+    touch "${urandom_devd_logfile}"
+    chmod 0640 "${urandom_devd_logfile}"
+
+    # Mix hardware TPM 2.0 random bytes on FreeBSD if /dev/tpm0 is available
+    if [ -c /dev/tpm0 ] && command -v tpm2_getrandom >/dev/null 2>&1; then
+        /usr/sbin/daemon -f -p "${pidfile}" -t urandom_devd -o "${urandom_devd_logfile}" \
+            "${procname}" serve --unix "${urandom_devd_socket}" --mode "${urandom_devd_mode}" \
+            --mix-cmd "tpm2_getrandom 32" ${urandom_devd_flags}
+    else
+        /usr/sbin/daemon -f -p "${pidfile}" -t urandom_devd -o "${urandom_devd_logfile}" \
+            "${procname}" serve --unix "${urandom_devd_socket}" --mode "${urandom_devd_mode}" \
+            ${urandom_devd_flags}
+    fi
+}
+
+urandom_devd_poststop()
+{
+    rm -f "${urandom_devd_socket}"
+}
+
+run_rc_command "$1"

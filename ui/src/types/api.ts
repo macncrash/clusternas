@@ -533,6 +533,50 @@ export interface AccessConfigResponse {
   client_ip: string;
 }
 
+export interface EntropyHealth {
+  samples: number;
+  rct_passed: boolean;
+  apt_passed: boolean;
+  ones_fraction: number | null;
+  sources: string[];
+  error: string | null;
+}
+
+export interface SshPqStatus {
+  hardening_profile_installed: boolean;
+  kex_algorithms: string[];
+  ciphers: string[];
+  macs: string[];
+  rekey_limit: string;
+  pq_kex_preferred: boolean;
+  legacy_nist_curves_removed: boolean;
+  rekey_limit_enforced: boolean;
+}
+
+export interface EntropyStatus {
+  urandom_devd_installed: boolean;
+  urandom_cli_installed: boolean;
+  socket_path: string;
+  socket_present: boolean;
+  socket_streaming: boolean;
+  keyvault_mixing_active: boolean;
+  tpm2_entropy_mixing: boolean;
+  urandom_server_running: boolean;
+  urandom_server_url: string;
+  kernel_random_sources: string;
+  health: EntropyHealth;
+  ssh_pq: SshPqStatus;
+  checked_at: string;
+}
+
+export interface EntropyPassphraseResponse {
+  passphrase: string;
+  words: number;
+  bits: number;
+  wordlist: string;
+  source: string;
+}
+
 export type NavTab =
   | "overview"
   | "storage"

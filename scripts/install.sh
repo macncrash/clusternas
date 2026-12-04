@@ -233,6 +233,16 @@ install -m 0755 "${REPO_DIR}/rc.d/clusternas_unlock" "${RCD_DIR}/clusternas_unlo
 
 sysrc -q clusternas_enable="YES" clusternas_unlock_enable="YES" clusternas_rustfs_enable="YES" >/dev/null
 
+# Optional urandom.ssh + urandom.ai entropy wall services (when binaries are installed)
+if [ -x /usr/local/bin/urandom-devd ] && [ -f "${REPO_DIR}/rc.d/urandom_devd" ]; then
+    install -m 0755 "${REPO_DIR}/rc.d/urandom_devd" "${RCD_DIR}/urandom_devd"
+    sysrc -q urandom_devd_enable="YES" >/dev/null
+fi
+if [ -x /usr/local/bin/urandom-server ] && [ -f "${REPO_DIR}/rc.d/urandom_server" ]; then
+    install -m 0755 "${REPO_DIR}/rc.d/urandom_server" "${RCD_DIR}/urandom_server"
+    sysrc -q urandom_server_enable="YES" >/dev/null
+fi
+
 # 8. Agentic-First Onboarding: offer to install & connect the user's AI agent
 if [ -z "${AGENT_CHOICE}" ] && [ "${NON_INTERACTIVE}" -eq 0 ] && [ -t 0 ]; then
     printf "\n\033[1;35m=== Agentic-First BSD Setup ===\033[0m\n"
