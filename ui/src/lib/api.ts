@@ -5,6 +5,8 @@ import type {
   AgentChatResponse,
   AgentInfo,
   Alert,
+  AppActionResponse,
+  AppPackage,
   AuthSource,
   AuthStatus,
   BackupBundle,
@@ -17,6 +19,10 @@ import type {
   EnrollResponse,
   EntropyPassphraseResponse,
   EntropyStatus,
+  ForgeBlobResponse,
+  ForgeRepoOverview,
+  ForgeRepoSummary,
+  ForgeStatus,
   HardwareTokenStatus,
   McpInfo,
   OkMessageResponse,
@@ -348,6 +354,95 @@ export const api = {
     request<{ ok: boolean; ssh_pq: SshPqStatus; message: string }>(
       "/api/entropy/harden-ssh",
       { method: "POST" }
+    ),
+
+  // App Store (Packaged One-Click Apps)
+  getApps: () => request<{ apps: AppPackage[] }>("/api/apps"),
+  installApp: (
+    id: string,
+    opts?: {
+      bucket_name?: string;
+      git_port?: number;
+      api_port?: number;
+      create_on_push?: boolean;
+    }
+  ) =>
+    request<AppActionResponse>(`/api/apps/${encodeURIComponent(id)}/install`, {
+      method: "POST",
+      body: JSON.stringify(opts ?? {}),
+    }),
+  controlApp: (id: string, action: "start" | "stop" | "restart") =>
+    request<AppActionResponse>(`/api/apps/${encodeURIComponent(id)}/control`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  uninstallApp: (id: string, purge_data = false) =>
+    request<AppActionResponse>(
+      `/api/apps/${encodeURIComponent(id)}/uninstall`,
+      {
+        method: "POST",
+        body: JSON.stringify({ purge_data }),
+      }
+    ),
+  getAppLogs: (id: string) =>
+    request<{ app_id: string; logs: string }>(
+      `/api/apps/${encodeURIComponent(id)}/logs`
+    ),
+
+  // Git Forge (Enroute S3 Git Server Management UI)
+  getForgeStatus: () => request<ForgeStatus>("/api/forge/status"),
+  getForgeRepos: () =>
+    request<{ running: boolean; repos: ForgeRepoSummary[] }>(
+      "/api/forge/repos"
+    ),
+  createForgeRepo: (body: {
+    key: string;
+    description?: string;
+    default_branch?: string;
+    init_readme?: boolean;
+  }) =>
+    request<{
+      ok: boolean;
+      key: string;
+      default_branch: string;
+      clone_url: string;
+    }>("/api/forge/repos", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  deleteForgeRepo: (repo: string) =>
+    request<{ ok: boolean; deleted: string }>(
+      `/api/forge/repo?repo=${encodeURIComponent(repo)}`,
+      { method: "DELETE" }
+    ),
+  getForgeRepoOverview: (repo: string, ref?: string, path?: string) => {
+    const params = new URLSearchParams({ repo });
+    if (ref) params.set("ref", ref);
+    if (path) params.set("path", path);
+    return request<ForgeRepoOverview>(
+      `/api/forge/repo/overview?${params.toString()}`
+    );
+  },
+  getForgeRepoBlob: (repo: string, ref: string, path: string) => {
+    const params = new URLSearchParams({ repo, ref, path });
+    return request<ForgeBlobResponse>(
+      `/api/forge/repo/blob?${params.toString()}`
+    );
+  },
+  commitForgeFile: (body: {
+    repo: string;
+    branch: string;
+    path: string;
+    content: string;
+    message: string;
+    author?: string;
+  }) =>
+    request<{ ok: boolean; repo: string; branch: string; path: string }>(
+      "/api/forge/repo/commit",
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
     ),
 
   // Alerts

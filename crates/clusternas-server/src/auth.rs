@@ -375,6 +375,12 @@ fn requires_admin_role(method: &Method, path: &str) -> bool {
     if path == "/api/entropy/reseed-kernel" || path == "/api/entropy/harden-ssh" {
         return true;
     }
+    if path.starts_with("/api/apps/") && *method != Method::GET {
+        return true;
+    }
+    if path == "/api/forge/repo" && *method == Method::DELETE {
+        return true;
+    }
     if path == "/api/keyvault/boot-migration/plan" {
         return true;
     }

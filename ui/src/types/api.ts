@@ -577,10 +577,109 @@ export interface EntropyPassphraseResponse {
   source: string;
 }
 
+export interface AppPackage {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: string;
+  version: string;
+  homepage: string;
+  license: string;
+  featured: boolean;
+  installed: boolean;
+  enabled: boolean;
+  running: boolean;
+  can_install: boolean;
+  can_uninstall: boolean;
+  can_control: boolean;
+  open_tab: NavTab | null;
+  ports: number[];
+  endpoints: string[];
+  storage_backend: string;
+  auto_config_summary: string[];
+  status_detail: string;
+}
+
+export interface AppActionResponse {
+  ok: boolean;
+  app_id: string;
+  message: string;
+  steps?: string[];
+  apps: AppPackage[];
+}
+
+export interface ForgeStatus {
+  installed: boolean;
+  running: boolean;
+  git_port: number;
+  api_port: number;
+  git_base_url: string;
+  s3_bucket: string;
+  s3_object_count: number;
+  s3_total_bytes: number;
+  repo_count: number;
+}
+
+export interface ForgeRepoSummary {
+  key: string;
+  default_branch: string;
+  object_format: string;
+  last_push: string | null;
+  description: string;
+  created_by: string;
+  clone_url: string;
+}
+
+export interface ForgeTreeEntry {
+  name: string;
+  path: string;
+  kind: "tree" | "blob" | string;
+  mode: string;
+  oid: string;
+  size: number | null;
+}
+
+export interface ForgeCommitSummary {
+  sha: string;
+  short_sha: string;
+  author: string;
+  email: string;
+  date: string;
+  subject: string;
+}
+
+export interface ForgeRepoOverview {
+  key: string;
+  description: string;
+  default_branch: string;
+  active_ref: string;
+  path: string;
+  clone_url: string;
+  branches: string[];
+  tags: string[];
+  tree: ForgeTreeEntry[];
+  commits: ForgeCommitSummary[];
+  readme: string | null;
+  is_empty: boolean;
+}
+
+export interface ForgeBlobResponse {
+  repo: string;
+  ref: string;
+  path: string;
+  size: number;
+  is_binary: boolean;
+  truncated: boolean;
+  content: string | null;
+}
+
 export type NavTab =
   | "overview"
   | "storage"
   | "sharing"
+  | "apps"
+  | "forge"
   | "keyvault"
   | "agent"
   | "access"

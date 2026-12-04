@@ -18,6 +18,8 @@ import { LoginGate } from "./components/LoginGate";
 import { OverviewPage } from "./pages/OverviewPage";
 import { StoragePage } from "./pages/StoragePage";
 import { SharingPage } from "./pages/SharingPage";
+import { AppsPage } from "./pages/AppsPage";
+import { GitForgePage } from "./pages/GitForgePage";
 import { KeyVaultPage } from "./pages/KeyVaultPage";
 import { AgentMcpPage } from "./pages/AgentMcpPage";
 import { AccessPage } from "./pages/AccessPage";
@@ -30,7 +32,7 @@ interface ToastItem {
   detail?: string;
 }
 
-const VALID_TABS: NavTab[] = ["overview", "storage", "sharing", "keyvault", "agent", "access", "system"];
+const VALID_TABS: NavTab[] = ["overview", "storage", "sharing", "apps", "forge", "keyvault", "agent", "access", "system"];
 
 function initialTabFromUrl(): NavTab {
   const q = new URLSearchParams(window.location.search).get("tab") as NavTab | null;
@@ -357,6 +359,12 @@ export function App() {
           onNotify={notify}
           onRefreshGlobal={refreshAll}
         />
+      )}
+      {activeTab === "apps" && (
+        <AppsPage onSelectTab={setActiveTab} onNotify={notify} />
+      )}
+      {activeTab === "forge" && (
+        <GitForgePage onSelectTab={setActiveTab} onNotify={notify} />
       )}
       {activeTab === "keyvault" && (
         <KeyVaultPage

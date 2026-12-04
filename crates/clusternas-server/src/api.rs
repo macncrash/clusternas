@@ -37,6 +37,7 @@ use uuid::Uuid;
 
 pub type ApiResult<T> = Result<Json<T>, ApiError>;
 
+#[derive(Debug)]
 pub struct ApiError {
     status: StatusCode,
     message: String,
@@ -136,6 +137,28 @@ pub fn api_router(state: Arc<AppState>) -> Router {
         .route("/api/entropy/passphrase", post(generate_entropy_passphrase))
         .route("/api/entropy/reseed-kernel", post(reseed_kernel_entropy))
         .route("/api/entropy/harden-ssh", post(harden_ssh_pq))
+        // App Store (Packaged One-Click Apps)
+        .route("/api/apps", get(crate::apps::list_apps))
+        .route("/api/apps/{id}/install", post(crate::apps::install_app))
+        .route("/api/apps/{id}/control", post(crate::apps::control_app))
+        .route("/api/apps/{id}/uninstall", post(crate::apps::uninstall_app))
+        .route("/api/apps/{id}/logs", get(crate::apps::get_app_logs))
+        // Git Forge (Enroute S3 Git Server Management UI)
+        .route("/api/forge/status", get(crate::forge::get_forge_status))
+        .route(
+            "/api/forge/repos",
+            get(crate::forge::list_forge_repos).post(crate::forge::create_forge_repo),
+        )
+        .route("/api/forge/repo", delete(crate::forge::delete_forge_repo))
+        .route(
+            "/api/forge/repo/overview",
+            get(crate::forge::get_repo_overview),
+        )
+        .route("/api/forge/repo/blob", get(crate::forge::get_repo_blob))
+        .route(
+            "/api/forge/repo/commit",
+            post(crate::forge::commit_repo_file),
+        )
         // Alerts
         .route("/api/alerts", get(get_alerts))
         .route("/api/alerts/{id}/ack", post(ack_alert))

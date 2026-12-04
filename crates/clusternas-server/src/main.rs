@@ -1,6 +1,8 @@
 mod agent;
 mod api;
+mod apps;
 mod auth;
+mod forge;
 mod state;
 
 use anyhow::{Context, Result};

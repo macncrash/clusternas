@@ -1,0 +1,50 @@
+#!/bin/sh
+#
+# PROVIDE: clusternas_enroute
+# REQUIRE: NETWORKING clusternas_rustfs
+# BEFORE: clusternas
+# KEYWORD: shutdown
+#
+# ClusterNAS App Store Package: Enroute S3-Backed Git Server
+# Add to /etc/rc.conf:
+# clusternas_enroute_enable="YES"
+
+. /etc/rc.subr
+
+export PATH="/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+
+name="clusternas_enroute"
+rcvar="clusternas_enroute_enable"
+
+load_rc_config $name
+
+: ${clusternas_enroute_enable:="NO"}
+: ${clusternas_enroute_config:="/usr/local/etc/clusternas/enroute.toml"}
+: ${clusternas_enroute_envfile:="/usr/local/etc/clusternas/enroute.env"}
+: ${clusternas_enroute_logfile:="/var/log/clusternas-enroute.log"}
+
+pidfile="/var/run/${name}.pid"
+procname="/usr/local/bin/enroute"
+start_cmd="clusternas_enroute_start"
+
+clusternas_enroute_start()
+{
+    if [ ! -x "${procname}" ]; then
+        err 1 "Enroute binary not found at ${procname}"
+    fi
+    if [ ! -f "${clusternas_enroute_config}" ]; then
+        err 1 "Enroute config not found at ${clusternas_enroute_config}"
+    fi
+    if [ -f "${clusternas_enroute_envfile}" ]; then
+        set -a
+        . "${clusternas_enroute_envfile}"
+        set +a
+    fi
+    touch "${clusternas_enroute_logfile}"
+    chmod 0640 "${clusternas_enroute_logfile}"
+
+    /usr/sbin/daemon -f -p "${pidfile}" -t clusternas_enroute -o "${clusternas_enroute_logfile}" \
+        "${procname}" --config "file://${clusternas_enroute_config}"
+}
+
+run_rc_command "$1"
